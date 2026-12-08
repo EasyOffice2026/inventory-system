@@ -1,0 +1,56 @@
+import io
+import os
+import uuid
+
+from fastapi import HTTPException, UploadFile
+from PIL import Image, ImageOps
+
+from app.db import UPLOAD_DIR
+
+MAX_BYTES = 15 * 1024 * 1024
+MAX_PIXELS = 60_000_000
+
+
+def save_image(upload: UploadFile, folder: str, size: int = 1600, thumb: int | None = None):
+    """Stores a re-encoded JPEG (strips metadata, fixes rotation). Returns (url, thumb_url)."""
+    data = upload.file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(400, "Image is larger than 15 MB")
+    try:
+        img = Image.open(io.BytesIO(data))
+        if img.width * img.height > MAX_PIXELS:
+            raise HTTPException(400, "Image resolution is too large")
+        img.draft("RGB", (size, size))
+        img = ImageOps.exif_transpose(img)
+        img = img.convert("RGB")
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(400, "File is not a supported image")
+    os.makedirs(os.path.join(UPLOAD_DIR, folder), exist_ok=True)
+    name = uuid.uuid4().hex
+
+    def write(im, suffix, max_side):
+        im = im.copy()
+        im.thumbnail((max_side, max_side))
+        filename = f"{name}{suffix}.jpg"
+        im.save(os.path.join(UPLOAD_DIR, folder, filename), "JPEG", quality=85, optimize=True)
+        return f"/uploads/{folder}/{filename}"
+
+    url = write(img, "", size)
+    return url, (write(img, "_t", thumb) if thumb else None)
+
+
+def delete_upload(url: str | None):
+    if not url or not url.startswith("/uploads/"):
+        return
+    path = os.path.normpath(os.path.join(UPLOAD_DIR, url[len("/uploads/"):]))
+    if path.startswith(os.path.normpath(UPLOAD_DIR)) and os.path.isfile(path):
+        os.remove(path)
+
+
+def upload_path(url: str) -> str | None:
+    if not url or not url.startswith("/uploads/"):
+        return None
+    path = os.path.normpath(os.path.join(UPLOAD_DIR, url[len("/uploads/"):]))
+    return path if path.startswith(os.path.normpath(UPLOAD_DIR)) and os.path.isfile(path) else None

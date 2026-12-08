@@ -8,3 +8,5 @@ backend/static_frontend/
 *.db
 .env
 .pytest_cache/
+build/
+*.egg-info/
