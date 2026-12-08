@@ -49,6 +49,9 @@ export default function Layout({ children }: { children: ReactNode }) {
           <span className="text-sm font-semibold">{company}</span>
         </div>
         <div className="flex gap-1">
+          {nav.filter((n) => !n.mobile).map((n) => (
+            <NavLink key={n.to} to={n.to} aria-label={t(n.label)} title={t(n.label)} className="rounded p-1 hover:bg-white/10"><n.icon size={16} /></NavLink>
+          ))}
           <button className="rounded px-2 py-1 text-xs hover:bg-white/10" onClick={() => setLang(lang === "en" ? "ar" : "en")}>{lang === "en" ? "ع" : "EN"}</button>
           <button className="rounded p-1 hover:bg-white/10" onClick={logout} aria-label={t("Log out")}><LogOut size={16} /></button>
         </div>
