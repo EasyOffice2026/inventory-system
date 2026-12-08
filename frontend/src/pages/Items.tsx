@@ -35,7 +35,10 @@ export default function Items() {
   const toggle = (id: number) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const chooseView = (v: "grid" | "list") => { setView(v); localStorage.setItem("itemsView", v); };
   const catName = (i: Item) => (lang === "ar" && i.category_ar ? i.category_ar : i.category);
-  const printLabels = () => openFile(`/api/items/labels/pdf?ids=${[...selected].join(",")}`);
+  const printLabels = () => {
+    if (selected.size > 200) return window.alert(t("Select at most 200 items per print."));
+    openFile(`/api/items/labels/pdf?ids=${[...selected].join(",")}`).catch((e: Error) => window.alert(t(e.message)));
+  };
 
   const open = (i: Item) => (selecting ? toggle(i.id) : navigate(`/items/${i.id}`));
 

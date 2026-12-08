@@ -47,7 +47,7 @@ export const AR: Record<string, string> = {
   "View items and request stock for an order": "عرض الأصناف وطلب مخزون لطلبية", "View items and stock only": "عرض الأصناف والمخزون فقط", "Viewer": "مشاهد",
   "Weigh on the scale after taring the empty container.": "زِن على الميزان بعد تصفير الوعاء الفارغ.", "Width / pattern": "العرض / النقشة", "Workshop staff": "موظف الورشة",
   "You can also scan labels with the phone camera app; it opens the item page directly.": "يمكنك أيضاً مسح الملصقات بكاميرا الهاتف، وستفتح صفحة الصنف مباشرة.",
-  "approved": "معتمد", "Only 4 photos per item. {n} photos were not added.": "4 صور فقط لكل صنف. لم تتم إضافة {n} صورة.", "min": "الحد الأدنى", "pieces": "قطعة", "{n} requests waiting for approval": "{n} طلبات بانتظار الاعتماد",
+  "approved": "معتمد", "Select at most 200 items per print.": "اختر 200 صنف كحد أقصى لكل طباعة.", "Download failed": "فشل التنزيل", "Only 4 photos per item. {n} photos were not added.": "4 صور فقط لكل صنف. لم تتم إضافة {n} صورة.", "min": "الحد الأدنى", "pieces": "قطعة", "{n} requests waiting for approval": "{n} طلبات بانتظار الاعتماد",
   "grams (g)": "غرام (g)", "metres (m)": "متر (m)", "yards (yd)": "ياردة (yd)",
   "Invalid username or password": "اسم المستخدم أو كلمة المرور غير صحيحة",
 };
