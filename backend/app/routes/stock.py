@@ -110,8 +110,10 @@ def stock_count(body: CountIn, user: User = Depends(manager), db: Session = Depe
         db.refresh(item, with_for_update=True)
         diff = counted - item.current_qty
         if diff:
-            apply_movement(db, item, diff, "adjustment", user, reason=reason,
-                           note=_clean(body.note) or "Physical stock count")
+            movement = apply_movement(db, item, diff, "adjustment", user, reason=reason,
+                                      note=_clean(body.note) or "Physical stock count")
+            if movement.qty_after != counted:
+                raise HTTPException(409, f"Stock of {item.code} changed during the count. Please save again.")
         results.append({"item_id": item.id, "code": item.code, "difference": from_units(diff),
                         "current_qty": from_units(item.current_qty)})
     db.commit()
@@ -119,7 +121,7 @@ def stock_count(body: CountIn, user: User = Depends(manager), db: Session = Depe
 
 
 def _movements_query(db, user, item_id=None, type=None, user_id=None, order_ref=None,
-                     date_from=None, date_to=None):
+                     date_from=None, date_to=None, tz=0):
     q = (db.query(StockMovement)
          .options(selectinload(StockMovement.item), selectinload(StockMovement.user),
                   selectinload(StockMovement.approver), selectinload(StockMovement.supplier))
@@ -132,11 +134,12 @@ def _movements_query(db, user, item_id=None, type=None, user_id=None, order_ref=
         q = q.filter(StockMovement.user_id == user_id)
     if order_ref:
         q = q.filter(StockMovement.order_ref.ilike(f"%{order_ref.strip()}%"))
+    shift = timedelta(minutes=max(-840, min(840, tz)))  # client's UTC offset; dates are local days
     try:
         if date_from:
-            q = q.filter(StockMovement.created_at >= datetime.fromisoformat(date_from))
+            q = q.filter(StockMovement.created_at >= datetime.fromisoformat(date_from) - shift)
         if date_to:
-            q = q.filter(StockMovement.created_at < datetime.fromisoformat(date_to) + timedelta(days=1))
+            q = q.filter(StockMovement.created_at < datetime.fromisoformat(date_to) + timedelta(days=1) - shift)
     except ValueError:
         raise HTTPException(400, "Invalid date")
     return q.order_by(StockMovement.id.desc())
@@ -144,21 +147,27 @@ def _movements_query(db, user, item_id=None, type=None, user_id=None, order_ref=
 
 @router.get("/movements")
 def list_movements(item_id: int | None = None, type: str | None = None, user_id: int | None = None,
-                   order_ref: str | None = None, date_from: str | None = None, date_to: str | None = None,
+                   order_ref: str | None = None, date_from: str | None = None, date_to: str | None = None, tz: int = 0,
                    limit: int = 100, offset: int = 0,
                    user: User = Depends(current_user), db: Session = Depends(get_db)):
-    q = _movements_query(db, user, item_id, type, user_id, order_ref, date_from, date_to)
+    q = _movements_query(db, user, item_id, type, user_id, order_ref, date_from, date_to, tz)
     total = q.count()
     rows = q.offset(max(offset, 0)).limit(min(max(limit, 1), 500)).all()
     costs = can_see_costs(user)
     return {"total": total, "rows": [movement_out(m, costs) for m in rows]}
 
 
+def _cell(v):
+    if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + v
+    return v
+
+
 @router.get("/movements/export")
 def export_movements(item_id: int | None = None, type: str | None = None, user_id: int | None = None,
-                     order_ref: str | None = None, date_from: str | None = None, date_to: str | None = None,
+                     order_ref: str | None = None, date_from: str | None = None, date_to: str | None = None, tz: int = 0,
                      user: User = Depends(manager), db: Session = Depends(get_db)):
-    rows = _movements_query(db, user, item_id, type, user_id, order_ref, date_from, date_to).limit(50000).all()
+    rows = _movements_query(db, user, item_id, type, user_id, order_ref, date_from, date_to, tz).limit(50000).all()
     wb = Workbook()
     ws = wb.active
     ws.title = "Movements"
@@ -168,10 +177,10 @@ def export_movements(item_id: int | None = None, type: str | None = None, user_i
     for cell in ws[1]:
         cell.font = Font(bold=True)
     for m in rows:
-        ws.append([m.created_at.strftime("%Y-%m-%d %H:%M"), m.item.code, m.item.name, m.type, m.item.unit,
+        ws.append([_cell(v) for v in [m.created_at.strftime("%Y-%m-%d %H:%M"), m.item.code, m.item.name, m.type, m.item.unit,
                    from_units(m.qty_before), from_units(m.qty_change), from_units(m.qty_after), m.order_ref,
                    m.taken_by, m.reason, m.supplier.name if m.supplier else None, m.invoice_no, m.unit_cost,
-                   m.user.name, m.approver.name if m.approver else None, m.note])
+                   m.user.name, m.approver.name if m.approver else None, m.note]])
     for col, width in zip("ABCDEFGHIJKLMNOPQ", (17, 14, 28, 11, 6, 10, 10, 10, 16, 16, 16, 18, 12, 10, 16, 16, 30)):
         ws.column_dimensions[col].width = width
     ws.freeze_panes = "A2"
