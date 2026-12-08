@@ -41,16 +41,22 @@ export const api = {
 };
 
 export async function openFile(path: string, filename?: string) {
+  const win = filename ? null : window.open("", "_blank");
   const res = await fetch(path, { headers: headers() });
-  if (!res.ok) throw new ApiError("Download failed", res.status);
+  if (!res.ok) {
+    win?.close();
+    throw new ApiError("Download failed", res.status);
+  }
   const url = URL.createObjectURL(await res.blob());
   if (filename) {
     const a = document.createElement("a");
     a.href = url;
     a.download = filename;
     a.click();
+  } else if (win) {
+    win.location.href = url;
   } else {
-    window.open(url, "_blank");
+    window.location.href = url;
   }
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }

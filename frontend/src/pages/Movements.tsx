@@ -16,8 +16,9 @@ export default function Movements() {
     item_id: params.get("item_id") ?? "", type: params.get("type") ?? "", order_ref: params.get("order_ref") ?? "",
     date_from: params.get("date_from") ?? "", date_to: params.get("date_to") ?? "",
   };
+  const query = { ...filters, tz: -new Date().getTimezoneOffset() };
   const key = JSON.stringify(filters);
-  const { data } = useAsync(() => api.get<{ total: number; rows: Movement[] }>(`/api/movements${qs({ ...filters, limit: PAGE, offset: page * PAGE })}`), [key, page]);
+  const { data } = useAsync(() => api.get<{ total: number; rows: Movement[] }>(`/api/movements${qs({ ...query, limit: PAGE, offset: page * PAGE })}`), [key, page]);
   const setFilter = (k: string, v: string) => {
     const next = new URLSearchParams(params);
     if (v) next.set(k, v); else next.delete(k);
@@ -28,7 +29,7 @@ export default function Movements() {
   return (
     <div>
       <PageHeader title={t("Movement history")}>
-        {isManager(me) && <button className="btn-secondary" onClick={() => openFile(`/api/movements/export${qs(filters)}`, "stock-movements.xlsx")}><Download size={16} />{t("Export to Excel")}</button>}
+        {isManager(me) && <button className="btn-secondary" onClick={() => openFile(`/api/movements/export${qs(query)}`, "stock-movements.xlsx")}><Download size={16} />{t("Export to Excel")}</button>}
       </PageHeader>
       <div className="card mb-4 grid grid-cols-2 gap-2 p-3 sm:grid-cols-4">
         <select className="input" value={filters.type} onChange={(e) => setFilter("type", e.target.value)}>

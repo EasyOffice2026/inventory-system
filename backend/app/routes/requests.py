@@ -70,15 +70,20 @@ def _pending(r: UsageRequest):
         raise HTTPException(400, f"Request is already {r.status}")
 
 
+def _claim(db: Session, r: UsageRequest, values: dict):
+    """Moves a request out of pending only if no concurrent decision got there first."""
+    claimed = (db.query(UsageRequest).filter(UsageRequest.id == r.id, UsageRequest.status == "pending")
+               .update(values, synchronize_session=False))
+    if not claimed:
+        raise HTTPException(409, "Request was already decided")
+
+
 @router.post("/{rid}/approve")
 def approve(rid: int, body: DecisionIn, user: User = Depends(manager), db: Session = Depends(get_db)):
     r = _get(db, rid, user)
     _pending(r)
-    claimed = (db.query(UsageRequest).filter(UsageRequest.id == r.id, UsageRequest.status == "pending")
-               .update({"status": "approved", "decided_by": user.id, "decided_at": _now(),
-                        "decision_note": (body.note or "").strip() or None}, synchronize_session=False))
-    if not claimed:
-        raise HTTPException(409, "Request was already decided")
+    _claim(db, r, {"status": "approved", "decided_by": user.id, "decided_at": _now(),
+                   "decision_note": (body.note or "").strip() or None})
     apply_movement(db, r.item, -r.qty, "out", user, order_ref=r.order_ref, taken_by=r.requester.name,
                    note=r.note, usage_request_id=r.id, approved_by=user.id)
     db.commit()
@@ -90,11 +95,10 @@ def approve(rid: int, body: DecisionIn, user: User = Depends(manager), db: Sessi
 def reject(rid: int, body: DecisionIn, user: User = Depends(manager), db: Session = Depends(get_db)):
     r = _get(db, rid, user)
     _pending(r)
-    r.status = "rejected"
-    r.decided_by = user.id
-    r.decided_at = _now()
-    r.decision_note = (body.note or "").strip() or None
+    _claim(db, r, {"status": "rejected", "decided_by": user.id, "decided_at": _now(),
+                   "decision_note": (body.note or "").strip() or None})
     db.commit()
+    db.refresh(r)
     return request_out(r)
 
 
@@ -104,7 +108,7 @@ def cancel(rid: int, user: User = Depends(current_user), db: Session = Depends(g
     if r.requested_by != user.id:
         raise HTTPException(403, "Only the requester can cancel")
     _pending(r)
-    r.status = "cancelled"
-    r.decided_at = _now()
+    _claim(db, r, {"status": "cancelled", "decided_at": _now()})
     db.commit()
+    db.refresh(r)
     return request_out(r)

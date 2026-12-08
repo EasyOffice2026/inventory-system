@@ -32,8 +32,9 @@ export default function StockCount() {
         note, counts: lines.map((i) => ({ item_id: i.id, counted_qty: Number(counts[i.id]), reason: reasons[i.id] || "count_correction" })),
       });
       setMsg(t("Count saved. {n} items adjusted.", { n: res.adjusted }));
-      setCounts({});
-      setReasons({});
+      const done = new Set(lines.map((i) => String(i.id)));
+      setCounts((c) => Object.fromEntries(Object.entries(c).filter(([k]) => !done.has(k))));
+      setReasons((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !done.has(k))));
       reload();
     } catch (e) {
       setError(t((e as Error).message));

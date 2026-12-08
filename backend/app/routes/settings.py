@@ -154,6 +154,8 @@ def update_category(cat_id: int, body: CategoryIn, user: User = Depends(manager)
     if body.type is not None and body.type != c.type:
         if used or body.type not in TYPES:
             raise HTTPException(400, "Type cannot be changed for a category with items")
+        if body.code_prefix is None or _prefix(body.code_prefix) == c.code_prefix:
+            _check_prefix_free(db, user.company_id, body.type, c.code_prefix, c.id)
         c.type = body.type
     if body.code_prefix is not None and _prefix(body.code_prefix) != c.code_prefix:
         if used:

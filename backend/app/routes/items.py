@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.auth import can_see_costs, current_user, manager
 from app.db import get_db
 from app.media import delete_upload, save_image, upload_path
-from app.models import UNITS, Category, Item, ItemPhoto, Location, StockMovement, Supplier, User
+from app.models import UNITS, Category, Item, ItemPhoto, Location, StockMovement, Supplier, UsageRequest, User
 from app.serial import item_out, movement_out
 from app.stock import apply_movement, next_code, to_units
 
@@ -115,8 +115,10 @@ def _apply_fields(db, item: Item, body: ItemIn, user: User):
     if body.unit is not None:
         if body.unit not in UNITS[item.type]:
             raise HTTPException(400, f"Unit for {item.type} must be one of {', '.join(UNITS[item.type])}")
-        if item.id and body.unit != item.unit and item.current_qty:
-            raise HTTPException(400, "Unit cannot change while the item has stock")
+        if item.id and body.unit != item.unit and (
+                db.query(StockMovement.id).filter(StockMovement.item_id == item.id).first()
+                or db.query(UsageRequest.id).filter(UsageRequest.item_id == item.id).first()):
+            raise HTTPException(400, "Unit cannot change once the item has stock history")
         item.unit = body.unit
     if "supplier_id" in body.model_fields_set:
         _ref(db, Supplier, body.supplier_id, user, "supplier")
@@ -249,7 +251,9 @@ def labels_pdf(request: Request, ids: str = Query(...), copies: int = Query(1, g
         id_list = [int(x) for x in ids.split(",") if x.strip()]
     except ValueError:
         raise HTTPException(400, "Invalid ids")
-    items = [get_item(db, i, user) for i in id_list[:200]]
+    if len(id_list) > 200:
+        raise HTTPException(400, "Print at most 200 items at a time")
+    items = [get_item(db, i, user) for i in id_list]
     if not items:
         raise HTTPException(400, "No items selected")
     base = public_base(request)
