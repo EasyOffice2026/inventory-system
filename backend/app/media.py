@@ -8,6 +8,7 @@ from PIL import Image, ImageOps
 from app.db import UPLOAD_DIR
 
 MAX_BYTES = 15 * 1024 * 1024
+MAX_PIXELS = 60_000_000
 
 
 def save_image(upload: UploadFile, folder: str, size: int = 1600, thumb: int | None = None):
@@ -16,8 +17,14 @@ def save_image(upload: UploadFile, folder: str, size: int = 1600, thumb: int | N
     if len(data) > MAX_BYTES:
         raise HTTPException(400, "Image is larger than 15 MB")
     try:
-        img = ImageOps.exif_transpose(Image.open(io.BytesIO(data)))
+        img = Image.open(io.BytesIO(data))
+        if img.width * img.height > MAX_PIXELS:
+            raise HTTPException(400, "Image resolution is too large")
+        img.draft("RGB", (size, size))
+        img = ImageOps.exif_transpose(img)
         img = img.convert("RGB")
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(400, "File is not a supported image")
     os.makedirs(os.path.join(UPLOAD_DIR, folder), exist_ok=True)

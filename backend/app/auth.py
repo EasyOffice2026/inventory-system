@@ -1,4 +1,5 @@
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, HTTPException
@@ -10,7 +11,8 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import MANAGE_ROLES, User
 
-SECRET_KEY = os.environ.get("JWT_SECRET", "dev-only-inventory-secret")
+# Without JWT_SECRET, a per-process random key is used (sessions end on restart).
+SECRET_KEY = os.environ.get("JWT_SECRET") or secrets.token_urlsafe(48)
 ALGORITHM = "HS256"
 TOKEN_HOURS = 24 * 7
 

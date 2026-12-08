@@ -44,7 +44,7 @@ def movement_out(m: StockMovement, costs: bool):
         "qty_before": from_units(m.qty_before), "qty_change": from_units(m.qty_change),
         "qty_after": from_units(m.qty_after), "order_ref": m.order_ref, "taken_by": m.taken_by,
         "reason": m.reason, "note": m.note, "invoice_no": m.invoice_no,
-        "supplier": m.supplier.name if m.supplier else None, "attachment_url": m.attachment_url,
+        "supplier": m.supplier.name if m.supplier else None, "attachment_url": m.attachment_url if costs else None,
         "user": m.user.name, "approved_by": m.approver.name if m.approver else None,
         "usage_request_id": m.usage_request_id, "created_at": iso(m.created_at),
     }
