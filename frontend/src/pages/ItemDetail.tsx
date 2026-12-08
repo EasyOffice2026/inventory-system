@@ -40,12 +40,15 @@ export default function ItemDetail() {
   const upload = async (files: FileList | null) => {
     if (!files) return;
     setPhotoError(null);
+    const all = Array.from(files);
+    const room = 4 - item.photos.length;
     try {
-      for (const f of Array.from(files).slice(0, 4 - item.photos.length)) {
+      for (const f of all.slice(0, room)) {
         const fd = new FormData();
         fd.set("file", f);
         await api.form(`/api/items/${item.id}/photos`, fd);
       }
+      if (all.length > room) setPhotoError(t("Only 4 photos per item. {n} photos were not added.", { n: all.length - room }));
     } catch (e) {
       setPhotoError(t((e as Error).message));
     }
@@ -166,7 +169,7 @@ export default function ItemDetail() {
                       m.supplier, m.invoice_no && `${t("Invoice")} ${m.invoice_no}`, m.note].filter(Boolean).join(" · ")}
                     {m.attachment_url && <> · <a className="text-brand-600" href={m.attachment_url} target="_blank" rel="noreferrer">{t("Invoice photo")}</a></>}
                   </td>
-                  <td className="td text-xs">{m.user}{m.approved_by && m.approved_by !== m.user ? ` (${t("approved")})` : ""}</td>
+                  <td className="td text-xs">{m.user}{m.approved_by && <div className="text-gray-400">{t("Approved by")} {m.approved_by}</div>}</td>
                 </tr>))}
               </tbody>
             </table>
