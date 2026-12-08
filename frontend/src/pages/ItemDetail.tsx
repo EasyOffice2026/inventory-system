@@ -48,7 +48,7 @@ export default function ItemDetail() {
         fd.set("file", f);
         await api.form(`/api/items/${item.id}/photos`, fd);
       }
-      if (all.length > room) setPhotoError(t("Only 4 photos per item. {n} photos were not added.", { n: all.length - room }));
+      if (all.length > room) setPhotoError(t("Only 4 photos per item. Photos not added: {n}.", { n: all.length - room }));
     } catch (e) {
       setPhotoError(t((e as Error).message));
     }
