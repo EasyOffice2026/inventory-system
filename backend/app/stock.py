@@ -164,8 +164,11 @@ def get_roll(db: Session, item: Item, roll_id: int | None) -> FabricRoll | None:
 def new_roll(db: Session, item: Item, roll_no: str | None = None, dye_lot: str | None = None) -> FabricRoll:
     roll_no = (roll_no or "").strip().upper()
     if not roll_no:
-        count = db.query(FabricRoll).filter(FabricRoll.item_id == item.id).count()
-        roll_no = f"R{count + 1:02d}"
+        taken = {r for (r,) in db.query(FabricRoll.roll_no).filter(FabricRoll.item_id == item.id)}
+        n = len(taken) + 1
+        while f"R{n:02d}" in taken:
+            n += 1
+        roll_no = f"R{n:02d}"
     if db.query(FabricRoll.id).filter(FabricRoll.item_id == item.id, FabricRoll.roll_no == roll_no).first():
         raise HTTPException(400, f"Roll {roll_no} already exists for this item")
     roll = FabricRoll(company_id=item.company_id, item_id=item.id, roll_no=roll_no,
