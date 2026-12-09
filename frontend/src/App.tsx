@@ -10,11 +10,13 @@ import Requests from "./pages/Requests";
 import Scan from "./pages/Scan";
 import Settings from "./pages/Settings";
 import StockCount from "./pages/StockCount";
+import Sso from "./pages/Sso";
 import { useSession } from "./session";
 
 export default function App() {
   const { me, loading } = useSession();
   const location = useLocation();
+  if (location.pathname === "/sso") return <Sso />;
   if (loading) return <div className="flex h-screen items-center justify-center text-gray-400">…</div>;
   if (!me) {
     if (location.pathname === "/login") return <Login />;

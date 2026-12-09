@@ -45,6 +45,12 @@ ADDED_COLUMNS = [
     ("items", "track_rolls", "BOOLEAN NOT NULL DEFAULT {false}"),
     ("stock_movements", "roll_id", "INTEGER REFERENCES fabric_rolls(id)"),
     ("usage_requests", "roll_id", "INTEGER REFERENCES fabric_rolls(id)"),
+    ("companies", "hrm_brand_id", "INTEGER"),
+    ("users", "hrm_user_id", "INTEGER"),
+]
+ADDED_INDEXES = [
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_companies_hrm_brand ON companies (hrm_brand_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_hrm_company ON users (company_id, hrm_user_id)",
 ]
 
 
@@ -56,3 +62,5 @@ def migrate():
         for table, column, ddl in ADDED_COLUMNS:
             if column not in {c["name"] for c in insp.get_columns(table)}:
                 conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl.format(false=false)}"))
+        for ddl in ADDED_INDEXES:
+            conn.execute(text(ddl))

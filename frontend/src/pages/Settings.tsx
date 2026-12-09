@@ -97,7 +97,7 @@ function Users() {
           <thead><tr><th className="th">{t("Name")}</th><th className="th">{t("Username")}</th><th className="th">{t("Role")}</th><th className="th">{t("Phone")}</th><th className="th">{t("Status")}</th></tr></thead>
           <tbody>{(data ?? []).map((u) => (
             <tr key={u.id} className="cursor-pointer hover:bg-gray-50" onClick={() => { setError(null); setEdit(u); }}>
-              <td className="td font-medium">{u.name}</td><td className="td">{u.username}</td><td className="td">{t(roleLabel(u.role))}</td>
+              <td className="td font-medium">{u.name}</td><td className="td">{u.managed_by_hrm ? <span className="text-xs text-brand-700">{t("Signs in from HRM")}</span> : u.username}</td><td className="td">{t(roleLabel(u.role))}</td>
               <td className="td" dir="ltr">{u.phone}</td><td className="td">{u.is_active ? t("Active") : <span className="text-gray-400">{t("Disabled")}</span>}</td>
             </tr>))}</tbody>
         </table>
