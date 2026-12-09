@@ -74,3 +74,11 @@ def test_rejects_bad_tokens(client):
     assert sso(client, token(aud="someone-else")).status_code == 401
     assert sso(client, token(role="superadmin")).status_code == 403
     assert sso(client, "garbage").status_code == 401
+
+
+def test_suspended_user_stays_suspended(client):
+    link_first_company(7)
+    uid = sso(client, token()).json()["user"]["id"]
+    owner = login(client, "owner", "owner-pass-1")
+    assert client.put(f"/api/users/{uid}", json={"is_active": False}, headers=owner).status_code == 200
+    assert sso(client, token()).status_code == 403

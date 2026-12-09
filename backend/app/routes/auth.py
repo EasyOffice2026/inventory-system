@@ -95,9 +95,10 @@ def sso(body: SsoIn, db: Session = Depends(get_db)):
                     username=f"hrm-{claims['hrm_user_id']}-{company.id}",
                     password_hash=hash_password(secrets.token_urlsafe(32)), name=claims.get("name") or "")
         db.add(user)
+    elif not user.is_active:
+        raise HTTPException(403, "Your inventory account is suspended. Ask the inventory owner.")
     user.name = claims.get("name") or claims.get("username") or user.name
     user.role = claims["role"]
-    user.is_active = True
     db.commit()
     return {"token": create_token(user), "user": me_out(db, user)}
 
