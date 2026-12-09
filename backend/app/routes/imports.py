@@ -114,7 +114,10 @@ def _by_name(db, model, company_id, name, cache, created):
 @router.post("")
 def import_items(file: UploadFile = File(...), commit: bool = Form(False), user: User = Depends(manager),
                  db: Session = Depends(get_db)):
-    """Validates every row; with commit=true and no errors, creates all items in one transaction."""
+    """Validates every row; with commit=true and no errors, creates all items in one transaction.
+
+    Any error (or a dry run) rolls the whole file back, so a failed row never leaves partial data.
+    """
     data = file.file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(400, "File is larger than 5 MB")
@@ -126,46 +129,45 @@ def import_items(file: UploadFile = File(...), commit: bool = Form(False), user:
     errors, preview = [], []
     for n, r in rows:
         try:
-            with db.begin_nested():
-                type_ = TYPE_ALIASES.get((_text(r.get("type")) or "").lower())
-                if not type_:
-                    raise HTTPException(400, "Type must be stone or fabric")
-                cat_name = (_text(r.get("category")) or "").lower()
-                cat = next((c for c in cats if c.type == type_ and cat_name in
-                            (c.name.lower(), (c.name_ar or "").lower(), c.code_prefix.lower())), None)
-                if not cat_name or not cat:
-                    raise HTTPException(400, f"Unknown {type_} category '{_text(r.get('category')) or ''}'")
-                supplier = _text(r.get("supplier"))
-                location = _text(r.get("location"))
-                body = ItemIn(
-                    name=_text(r.get("name")) or "", category_id=cat.id, colour=_text(r.get("colour")),
-                    size_shape=_text(r.get("size_shape")), unit=(_text(r.get("unit")) or UNITS[type_][0]).lower(),
-                    supplier_id=_by_name(db, Supplier, user.company_id, supplier, suppliers, new_suppliers).id
-                    if supplier else None,
-                    location_id=_by_name(db, Location, user.company_id, location, locations, new_locations).id
-                    if location else None,
-                    unit_cost=_num(r.get("unit_cost"), "Unit cost"), min_stock=_num(r.get("min_stock"), "Minimum stock"),
-                    pieces_per_gram=_num(r.get("pieces_per_gram"), "Pieces per gram"), notes=_text(r.get("notes")))
-                opening = _num(r.get("opening_qty"), "Opening stock")
-                if opening is not None and opening < 0:
-                    raise HTTPException(400, "Opening stock cannot be negative")
-                item = Item(company_id=user.company_id, type=type_, name="", category_id=cat.id,
-                            unit=UNITS[type_][0], current_qty=0, min_stock=0, unit_cost=0, created_by=user.id,
-                            track_rolls=type_ == "fabric" and (_text(r.get("track_rolls")) or "").lower()
-                            in ("yes", "y", "true", "1", "نعم"))
-                _apply_fields(db, item, body, user)
-                item.code = next_code(db, user.company_id, type_, cat)
-                db.add(item)
-                db.flush()
-                if opening:
-                    roll = new_roll(db, item, None, _text(r.get("dye_lot"))) if item.track_rolls else None
-                    apply_movement(db, item, to_units(opening), "in", user, roll=roll, note="Opening stock (import)",
-                                   unit_cost=item.unit_cost, supplier_id=item.supplier_id)
-                    if roll:
-                        roll.length_initial = roll.length_remaining
-                if len(preview) < 100:
-                    preview.append({"row": n, "code": item.code, "name": item.name, "type": type_,
-                                    "category": cat.name, "unit": item.unit, "opening_qty": opening or 0})
+            type_ = TYPE_ALIASES.get((_text(r.get("type")) or "").lower())
+            if not type_:
+                raise HTTPException(400, "Type must be stone or fabric")
+            cat_name = (_text(r.get("category")) or "").lower()
+            cat = next((c for c in cats if c.type == type_ and cat_name in
+                        (c.name.lower(), (c.name_ar or "").lower(), c.code_prefix.lower())), None)
+            if not cat_name or not cat:
+                raise HTTPException(400, f"Unknown {type_} category '{_text(r.get('category')) or ''}'")
+            supplier = _text(r.get("supplier"))
+            location = _text(r.get("location"))
+            body = ItemIn(
+                name=_text(r.get("name")) or "", category_id=cat.id, colour=_text(r.get("colour")),
+                size_shape=_text(r.get("size_shape")), unit=(_text(r.get("unit")) or UNITS[type_][0]).lower(),
+                supplier_id=_by_name(db, Supplier, user.company_id, supplier, suppliers, new_suppliers).id
+                if supplier else None,
+                location_id=_by_name(db, Location, user.company_id, location, locations, new_locations).id
+                if location else None,
+                unit_cost=_num(r.get("unit_cost"), "Unit cost"), min_stock=_num(r.get("min_stock"), "Minimum stock"),
+                pieces_per_gram=_num(r.get("pieces_per_gram"), "Pieces per gram"), notes=_text(r.get("notes")))
+            opening = _num(r.get("opening_qty"), "Opening stock")
+            if opening is not None and opening < 0:
+                raise HTTPException(400, "Opening stock cannot be negative")
+            item = Item(company_id=user.company_id, type=type_, name="", category_id=cat.id,
+                        unit=UNITS[type_][0], current_qty=0, min_stock=0, unit_cost=0, created_by=user.id,
+                        track_rolls=type_ == "fabric" and (_text(r.get("track_rolls")) or "").lower()
+                        in ("yes", "y", "true", "1", "نعم"))
+            _apply_fields(db, item, body, user)
+            item.code = next_code(db, user.company_id, type_, cat)
+            db.add(item)
+            db.flush()
+            if opening:
+                roll = new_roll(db, item, None, _text(r.get("dye_lot"))) if item.track_rolls else None
+                apply_movement(db, item, to_units(opening), "in", user, roll=roll, note="Opening stock (import)",
+                               unit_cost=item.unit_cost, supplier_id=item.supplier_id)
+                if roll:
+                    roll.length_initial = roll.length_remaining
+            if len(preview) < 100:
+                preview.append({"row": n, "code": item.code, "name": item.name, "type": type_,
+                                "category": cat.name, "unit": item.unit, "opening_qty": opening or 0})
         except HTTPException as e:
             errors.append({"row": n, "message": e.detail})
     result = {"total": len(rows), "valid": len(rows) - len(errors), "errors": errors[:200], "preview": preview,

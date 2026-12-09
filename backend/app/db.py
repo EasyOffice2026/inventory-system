@@ -18,17 +18,11 @@ if DATABASE_URL.startswith("sqlite"):
 
     @event.listens_for(engine, "connect")
     def _sqlite_pragmas(conn, _):
-        conn.isolation_level = None  # SQLAlchemy emits BEGIN itself, so SAVEPOINTs nest correctly
         cur = conn.cursor()
         cur.execute("PRAGMA journal_mode=WAL")
         cur.execute("PRAGMA foreign_keys=ON")
         cur.execute("PRAGMA busy_timeout=30000")
         cur.close()
-
-    @event.listens_for(engine, "begin")
-    def _sqlite_begin(conn):
-        # IMMEDIATE takes the write lock up front, so concurrent writers wait (busy_timeout) instead of failing.
-        conn.exec_driver_sql("BEGIN IMMEDIATE")
 else:
     engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=5, max_overflow=5)
 
