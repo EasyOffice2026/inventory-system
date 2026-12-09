@@ -90,6 +90,8 @@ def apply_movement(db: Session, item: Item, change: int, movement_type: str, use
                    .values(status="active" if left > 0 else "finished")
                    .execution_options(synchronize_session=False))
     cond = [Item.id == item.id, Item.company_id == user.company_id, Item.current_qty + change >= 0]
+    if roll is None:
+        cond.append(Item.track_rolls.is_(False))
     values = {"current_qty": Item.current_qty + change}
     if respect_reserved:
         cond.append(Item.current_qty + change >= Item.reserved_qty - release)
@@ -102,6 +104,8 @@ def apply_movement(db: Session, item: Item, change: int, movement_type: str, use
     ).scalar()
     if after is None:
         db.refresh(item)
+        if item.track_rolls and roll is None:
+            raise HTTPException(400, "Choose the roll")
         free = item.current_qty - (item.reserved_qty - release if respect_reserved else 0)
         msg = f"Not enough stock. Available: {from_units(max(free, 0))} {item.unit}"
         if respect_reserved and item.reserved_qty - release > 0:
