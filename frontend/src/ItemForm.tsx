@@ -7,6 +7,7 @@ import { ErrorText, Field, Modal } from "./ui";
 type Form = {
   name: string; type: "stone" | "fabric"; category_id: string; colour: string; size_shape: string; unit: string;
   supplier_id: string; unit_cost: string; location_id: string; min_stock: string; pieces_per_gram: string; notes: string; initial_qty: string;
+  track_rolls: boolean; dye_lot: string;
 };
 
 export default function ItemForm({ item, onClose, onSaved }: { item?: Item; onClose: () => void; onSaved: (i: Item) => void }) {
@@ -18,10 +19,11 @@ export default function ItemForm({ item, onClose, onSaved }: { item?: Item; onCl
     supplier_id: item?.supplier_id ? String(item.supplier_id) : "", unit_cost: item?.unit_cost != null ? String(item.unit_cost) : "",
     location_id: item?.location_id ? String(item.location_id) : "", min_stock: item ? String(item.min_stock) : "",
     pieces_per_gram: item?.pieces_per_gram ? String(item.pieces_per_gram) : "", notes: item?.notes ?? "", initial_qty: "",
+    track_rolls: false, dye_lot: "",
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const set = (k: keyof Form, v: string) => setF((p) => ({ ...p, [k]: v }));
+  const set = (k: Exclude<keyof Form, "track_rolls">, v: string) => setF((p) => ({ ...p, [k]: v }));
   const cats = categories.filter((c) => c.type === f.type && (c.is_active || String(c.id) === f.category_id));
   const unitOptions = f.type === "stone" ? ["g"] : ["m", "yd"];
   const prefix = cats.find((c) => String(c.id) === f.category_id)?.code_prefix;
@@ -39,7 +41,10 @@ export default function ItemForm({ item, onClose, onSaved }: { item?: Item; onCl
     try {
       const saved = item
         ? await api.put<Item>(`/api/items/${item.id}`, body)
-        : await api.post<Item>("/api/items", { ...body, type: f.type, initial_qty: num(f.initial_qty) });
+        : await api.post<Item>("/api/items", {
+          ...body, type: f.type, initial_qty: num(f.initial_qty),
+          track_rolls: f.type === "fabric" && f.track_rolls, dye_lot: f.track_rolls ? f.dye_lot : null,
+        });
       onSaved(saved);
     } catch (err) {
       setError(t((err as Error).message));
@@ -107,6 +112,12 @@ export default function ItemForm({ item, onClose, onSaved }: { item?: Item; onCl
           <Field label={`${t("Opening stock")} (${f.unit})`}>
             <input className="input" type="number" step="0.01" min="0" value={f.initial_qty} onChange={(e) => set("initial_qty", e.target.value)} />
           </Field>
+        )}
+        {!item && f.type === "fabric" && (
+          <div className="sm:col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.track_rolls} onChange={(e) => setF((p) => ({ ...p, track_rolls: e.target.checked }))} />{t("Track by roll and dye lot")}</label>
+            {f.track_rolls && <Field label={t("Dye lot of the opening roll")}><input className="input" dir="ltr" value={f.dye_lot} onChange={(e) => set("dye_lot", e.target.value)} /></Field>}
+          </div>
         )}
         <Field label={t("Notes")} className="sm:col-span-2">
           <textarea className="input" rows={2} value={f.notes} onChange={(e) => set("notes", e.target.value)} />

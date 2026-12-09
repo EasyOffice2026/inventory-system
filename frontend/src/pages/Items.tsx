@@ -1,7 +1,8 @@
-import { CheckSquare, LayoutGrid, List, Plus, Printer, Search, X } from "lucide-react";
+import { CheckSquare, FileSpreadsheet, LayoutGrid, List, Plus, Printer, Search, X } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, isManager, openFile, qs, type Item } from "../api";
+import ImportModal from "../ImportModal";
 import ItemForm from "../ItemForm";
 import { useLookups } from "../lookups";
 import { useSession } from "../session";
@@ -15,6 +16,7 @@ export default function Items() {
   const { categories, suppliers, locations } = useLookups();
   const [view, setView] = useState<"grid" | "list">(() => (localStorage.getItem("itemsView") as "grid" | "list") || "grid");
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [q, setQ] = useState(params.get("q") ?? "");
@@ -24,7 +26,7 @@ export default function Items() {
     archived: params.get("archived") === "1" ? "true" : "",
   };
   const key = JSON.stringify(filters);
-  const { data: items } = useAsync(() => api.get<Item[]>(`/api/items${qs(filters)}`), [key]);
+  const { data: items, reload } = useAsync(() => api.get<Item[]>(`/api/items${qs(filters)}`), [key]);
 
   const setFilter = (k: string, v: string) => {
     const next = new URLSearchParams(params);
@@ -53,6 +55,7 @@ export default function Items() {
         ) : (
           <>
             <button className="btn-secondary" onClick={() => setSelecting(true)}><CheckSquare size={16} />{t("Select for labels")}</button>
+            {manager && <button className="btn-secondary" onClick={() => setImporting(true)}><FileSpreadsheet size={16} />{t("Import from Excel")}</button>}
             {manager && <button className="btn-primary" onClick={() => setCreating(true)}><Plus size={16} />{t("New item")}</button>}
           </>
         )}
@@ -145,6 +148,7 @@ export default function Items() {
           </table>
         </div>
       )}
+      {importing && <ImportModal onClose={() => setImporting(false)} onDone={reload} />}
       {creating && <ItemForm onClose={() => setCreating(false)} onSaved={(i) => navigate(`/items/${i.id}`)} />}
     </div>
   );

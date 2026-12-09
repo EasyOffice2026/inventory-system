@@ -8,17 +8,21 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.auth import hash_password
-from app.db import Base, SessionLocal, UPLOAD_DIR, engine
+from app.alerts import start_worker, stop_worker
+from app.db import Base, SessionLocal, UPLOAD_DIR, engine, migrate
 from app.models import Category, Company, User
-from app.routes import auth, dashboard, items, requests, settings, stock
+from app.routes import alerts, auth, dashboard, imports, items, reports, requests, reservations, settings, stock
 
 log = logging.getLogger("inventory")
 
 @asynccontextmanager
 async def lifespan(_app):
     Base.metadata.create_all(bind=engine)
+    migrate()
     seed()
+    start_worker()
     yield
+    stop_worker()
 
 
 app = FastAPI(title="Nexera Inventory", lifespan=lifespan)
@@ -26,7 +30,7 @@ origins = [o for o in os.environ.get("CORS_ORIGINS", "").split(",") if o]
 if origins:
     app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
 
-for module in (auth, settings, items, stock, requests, dashboard):
+for module in (auth, settings, imports, items, stock, requests, reservations, reports, alerts, dashboard):
     app.include_router(module.router)
 
 DEFAULT_CATEGORIES = [

@@ -36,3 +36,23 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+# Columns added after the first release; create_all() does not alter existing tables.
+ADDED_COLUMNS = [
+    ("users", "whatsapp_alerts", "BOOLEAN NOT NULL DEFAULT {false}"),
+    ("items", "reserved_qty", "INTEGER NOT NULL DEFAULT 0"),
+    ("items", "track_rolls", "BOOLEAN NOT NULL DEFAULT {false}"),
+    ("stock_movements", "roll_id", "INTEGER REFERENCES fabric_rolls(id)"),
+    ("usage_requests", "roll_id", "INTEGER REFERENCES fabric_rolls(id)"),
+]
+
+
+def migrate():
+    from sqlalchemy import inspect, text
+    false = "false" if engine.dialect.name == "postgresql" else "0"
+    with engine.begin() as conn:
+        insp = inspect(conn)
+        for table, column, ddl in ADDED_COLUMNS:
+            if column not in {c["name"] for c in insp.get_columns(table)}:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl.format(false=false)}"))

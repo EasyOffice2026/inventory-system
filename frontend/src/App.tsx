@@ -5,6 +5,7 @@ import ItemDetail, { ItemByCode } from "./pages/ItemDetail";
 import Items from "./pages/Items";
 import Login from "./pages/Login";
 import Movements from "./pages/Movements";
+import Reports from "./pages/Reports";
 import Requests from "./pages/Requests";
 import Scan from "./pages/Scan";
 import Settings from "./pages/Settings";
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="/requests" element={<Requests />} />
         <Route path="/movements" element={<Movements />} />
         {manager && <Route path="/count" element={<StockCount />} />}
+        {manager && <Route path="/reports" element={<Reports />} />}
         <Route path="/settings" element={<Settings />} />
         <Route path="/login" element={<LoginRedirect />} />
         <Route path="*" element={<Navigate to="/" replace />} />

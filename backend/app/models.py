@@ -40,6 +40,7 @@ class User(Base):
     phone = Column(String)
     role = Column(String, nullable=False, default="viewer")
     language = Column(String, default="en")
+    whatsapp_alerts = Column(Boolean, default=False, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=utcnow)
 
@@ -102,6 +103,8 @@ class Item(Base):
     location_id = Column(Integer, ForeignKey("locations.id"))
     min_stock = Column(Integer, default=0, nullable=False)
     current_qty = Column(Integer, default=0, nullable=False)
+    reserved_qty = Column(Integer, default=0, nullable=False)
+    track_rolls = Column(Boolean, default=False, nullable=False)
     pieces_per_gram = Column(Float)
     notes = Column(Text)
     status = Column(String, default="active", nullable=False)
@@ -114,6 +117,8 @@ class Item(Base):
     location = relationship("Location")
     photos = relationship("ItemPhoto", order_by="(ItemPhoto.is_primary.desc(), ItemPhoto.id)",
                           cascade="all, delete-orphan")
+    rolls = relationship("FabricRoll", order_by="FabricRoll.id", viewonly=True)
+    reservations = relationship("Reservation", viewonly=True)
 
 
 class ItemPhoto(Base):
@@ -147,9 +152,11 @@ class StockMovement(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     approved_by = Column(Integer, ForeignKey("users.id"))
     usage_request_id = Column(Integer, ForeignKey("usage_requests.id"))
+    roll_id = Column(Integer, ForeignKey("fabric_rolls.id"))
     created_at = Column(DateTime, default=utcnow, index=True)
 
     item = relationship("Item")
+    roll = relationship("FabricRoll")
     user = relationship("User", foreign_keys=[user_id])
     approver = relationship("User", foreign_keys=[approved_by])
     supplier = relationship("Supplier")
@@ -163,6 +170,7 @@ class UsageRequest(Base):
     qty = Column(Integer, nullable=False)
     order_ref = Column(String)
     note = Column(Text)
+    roll_id = Column(Integer, ForeignKey("fabric_rolls.id"))
     requested_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     status = Column(String, default="pending", nullable=False)  # pending | approved | rejected
     decided_by = Column(Integer, ForeignKey("users.id"))
@@ -171,5 +179,69 @@ class UsageRequest(Base):
     created_at = Column(DateTime, default=utcnow, index=True)
 
     item = relationship("Item")
+    roll = relationship("FabricRoll")
     requester = relationship("User", foreign_keys=[requested_by])
     decider = relationship("User", foreign_keys=[decided_by])
+
+
+class FabricRoll(Base):
+    """A physical roll of a fabric item. For roll-tracked items, item stock = sum of roll lengths."""
+    __tablename__ = "fabric_rolls"
+    __table_args__ = (UniqueConstraint("item_id", "roll_no"),)
+    id = Column(Integer, primary_key=True)
+    company_id = Column(Integer, ForeignKey("companies.id"), nullable=False, index=True)
+    item_id = Column(Integer, ForeignKey("items.id"), nullable=False, index=True)
+    roll_no = Column(String, nullable=False)
+    dye_lot = Column(String)
+    length_initial = Column(Integer, default=0, nullable=False)
+    length_remaining = Column(Integer, default=0, nullable=False)
+    status = Column(String, default="active", nullable=False)  # active | finished
+    created_at = Column(DateTime, default=utcnow)
+
+
+class Reservation(Base):
+    """Stock held for a confirmed order; it is released or consumed by stock out for that order."""
+    __tablename__ = "reservations"
+    id = Column(Integer, primary_key=True)
+    company_id = Column(Integer, ForeignKey("companies.id"), nullable=False, index=True)
+    item_id = Column(Integer, ForeignKey("items.id"), nullable=False, index=True)
+    qty = Column(Integer, nullable=False)
+    remaining = Column(Integer, nullable=False)
+    order_ref = Column(String, nullable=False, index=True)
+    note = Column(Text)
+    status = Column(String, default="active", nullable=False)  # active | released | consumed
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime, default=utcnow)
+    closed_by = Column(Integer, ForeignKey("users.id"))
+    closed_at = Column(DateTime)
+
+    item = relationship("Item")
+    creator = relationship("User", foreign_keys=[created_by])
+
+
+class AlertSettings(Base):
+    __tablename__ = "alert_settings"
+    id = Column(Integer, primary_key=True)
+    company_id = Column(Integer, ForeignKey("companies.id"), nullable=False, unique=True)
+    enabled = Column(Boolean, default=False, nullable=False)
+    api_key_enc = Column(Text)
+    summary_template_id = Column(String)
+    summary_template_lang = Column(String, default="en")
+    request_template_id = Column(String)
+    request_template_lang = Column(String, default="en")
+    daily_time = Column(String, default="09:00", nullable=False)  # Kuwait time, HH:MM
+    notify_requests = Column(Boolean, default=True, nullable=False)
+    last_summary_date = Column(String)
+
+
+class AlertLog(Base):
+    __tablename__ = "alert_log"
+    id = Column(Integer, primary_key=True)
+    company_id = Column(Integer, ForeignKey("companies.id"), nullable=False, index=True)
+    kind = Column(String, nullable=False)  # summary | request | test
+    recipient = Column(String, nullable=False)
+    phone = Column(String, nullable=False)
+    text = Column(Text)
+    status = Column(String, nullable=False)  # sent | failed
+    error = Column(Text)
+    created_at = Column(DateTime, default=utcnow, index=True)
