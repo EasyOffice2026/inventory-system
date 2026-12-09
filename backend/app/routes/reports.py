@@ -89,19 +89,28 @@ def usage_by_order(date_from: str | None = None, date_to: str | None = None, tz:
     acc = {}
     for m in _usage(db, user, date_from, date_to, tz):
         ref = (m.order_ref or "").strip() or NO_ORDER
-        a = acc.setdefault(ref.lower(), {"order_ref": ref, "lines": 0, "items": set(), "cost": 0.0, "last": None})
+        a = acc.setdefault(ref.lower(), {"order_ref": ref, "lines": 0, "items": set(), "cost": 0.0, "last": None,
+                                          "reserved": 0.0})
         a["lines"] += 1
         a["items"].add(m.item_id)
         a["cost"] += _cost(m)
         a["last"] = max(a["last"] or m.created_at, m.created_at)
+    for r in (db.query(Reservation).options(selectinload(Reservation.item))
+              .filter(Reservation.company_id == user.company_id, Reservation.status == "active")):
+        ref = r.order_ref.strip()
+        a = acc.setdefault(ref.lower(), {"order_ref": ref, "lines": 0, "items": set(), "cost": 0.0, "last": None,
+                                          "reserved": 0.0})
+        a["reserved"] += from_units(r.remaining) * (r.item.unit_cost or 0)
     needle = (q or "").strip().lower()
     rows = [{"order_ref": a["order_ref"], "lines": a["lines"], "items": len(a["items"]), "cost": _r3(a["cost"]),
-             "last_used": a["last"].isoformat() + "Z"}
+             "reserved_cost": _r3(a["reserved"]), "last_used": a["last"].isoformat() + "Z" if a["last"] else None}
             for key, a in acc.items() if not needle or needle in key]
-    rows.sort(key=lambda r: r["last_used"], reverse=True)
+    rows.sort(key=lambda r: r["last_used"] or "9999", reverse=True)
     cols = [("order_ref", "Order / design", "order"), ("items", "Items", "int"), ("lines", "Entries", "int"),
-            ("cost", "Material cost", "money"), ("last_used", "Last used", "date")]
-    return _table(cols, rows, format, "usage-by-order", {"cost": _r3(sum(r["cost"] for r in rows))})
+            ("cost", "Material cost", "money"), ("reserved_cost", "Still reserved", "money"),
+            ("last_used", "Last used", "date")]
+    return _table(cols, rows, format, "usage-by-order", {"cost": _r3(sum(r["cost"] for r in rows)),
+                                                         "reserved_cost": _r3(sum(r["reserved_cost"] for r in rows))})
 
 
 @router.get("/order")
