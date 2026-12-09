@@ -71,6 +71,7 @@ export function qs(params: Record<string, string | number | boolean | null | und
 export type Role = "owner" | "purchasing" | "workshop" | "viewer";
 export interface Me {
   id: number; username: string; name: string; phone?: string; role: Role; language: "en" | "ar"; is_active: boolean;
+  managed_by_hrm?: boolean;
   company: { id: number; name: string; name_ar?: string; currency: string };
 }
 export interface Photo { id: number; image_url: string; thumb_url: string; is_primary: boolean }
@@ -104,7 +105,7 @@ export interface UsageRequest {
 export interface Category { id: number; type: "stone" | "fabric"; name: string; name_ar?: string; code_prefix: string; is_active: boolean; item_count: number }
 export interface Supplier { id: number; name: string; phone?: string; country?: string; notes?: string; is_active: boolean }
 export interface Location { id: number; name: string; is_active: boolean }
-export interface UserRow { id: number; username: string; name: string; phone?: string; role: Role; language: string; is_active: boolean; whatsapp_alerts: boolean }
+export interface UserRow { id: number; username: string; name: string; phone?: string; role: Role; language: string; is_active: boolean; whatsapp_alerts: boolean; managed_by_hrm?: boolean }
 
 export const isManager = (me: Me | null) => !!me && (me.role === "owner" || me.role === "purchasing");
 export const canRequest = (me: Me | null) => !!me && me.role !== "viewer";

@@ -8,6 +8,7 @@ interface SessionValue {
   lang: "en" | "ar";
   setLang: (l: "en" | "ar") => void;
   login: (username: string, password: string) => Promise<void>;
+  ssoLogin: (token: string) => Promise<void>;
   logout: () => void;
   refresh: () => Promise<void>;
   t: (text: string, vars?: Record<string, string | number>) => string;
@@ -17,7 +18,7 @@ const SessionContext = createContext<SessionValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
-  const [loading, setLoading] = useState(() => !!localStorage.getItem("token"));
+  const [loading, setLoading] = useState(() => !!localStorage.getItem("token") && window.location.pathname !== "/sso");
   const [lang, setLangState] = useState<"en" | "ar">(() => (localStorage.getItem("lang") === "ar" ? "ar" : "en"));
 
   useEffect(() => {
@@ -27,7 +28,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [lang]);
 
   const refresh = useCallback(async () => {
-    if (!localStorage.getItem("token")) return;
+    if (!localStorage.getItem("token") || window.location.pathname === "/sso") return;
     try {
       setMe(await api.get<Me>("/api/auth/me"));
     } finally {
@@ -49,6 +50,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setLangState(res.user.language === "ar" ? "ar" : "en");
   }, []);
 
+  const ssoLogin = useCallback(async (token: string) => {
+    const res = await api.post<{ token: string; user: Me }>("/api/auth/sso", { token });
+    localStorage.setItem("token", res.token);
+    setMe(res.user);
+  }, []);
+
   const logout = useCallback(() => {
     localStorage.removeItem("token");
     setMe(null);
@@ -61,7 +68,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [lang]);
 
   return (
-    <SessionContext.Provider value={{ me, loading, lang, setLang, login, logout, refresh, t }}>
+    <SessionContext.Provider value={{ me, loading, lang, setLang, login, ssoLogin, logout, refresh, t }}>
       {children}
     </SessionContext.Provider>
   );

@@ -8,7 +8,8 @@ def iso(dt):
 
 def user_out(u: User):
     return {"id": u.id, "username": u.username, "name": u.name, "phone": u.phone, "role": u.role,
-            "language": u.language, "is_active": u.is_active, "whatsapp_alerts": bool(u.whatsapp_alerts)}
+            "language": u.language, "is_active": u.is_active, "whatsapp_alerts": bool(u.whatsapp_alerts),
+            "managed_by_hrm": u.hrm_user_id is not None}
 
 
 def photo_out(p):
