@@ -87,7 +87,7 @@ export default function StockActionModal({ item, action, onClose, onDone }: { it
           <Field label={t("Roll")}>
             <select className="input" required={action !== "request"} value={rollId} onChange={(e) => setRollId(e.target.value)}>
               <option value="">{action === "request" ? t("Any roll (manager chooses)") : "—"}</option>
-              {item.rolls.map((r) => <option key={r.id} value={r.id}>{r.roll_no}{r.dye_lot ? ` · ${t("Dye lot")} ${r.dye_lot}` : ""} · {fmtQty(r.length_remaining, item.unit)}</option>)}
+              {(action === "adjust" ? item.all_rolls ?? item.rolls : item.rolls).map((r) => <option key={r.id} value={r.id}>{r.roll_no}{r.dye_lot ? ` · ${t("Dye lot")} ${r.dye_lot}` : ""} · {fmtQty(r.length_remaining, item.unit)}</option>)}
             </select>
             <span className="mt-1 block text-xs text-gray-400">{t("Cut panels for one dress from the same dye lot.")}</span>
           </Field>
