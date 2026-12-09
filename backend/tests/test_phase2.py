@@ -202,3 +202,27 @@ def test_whatsapp_alerts_off_by_default(client, monkeypatch):
     db.commit()
     db.close()
     assert client.post("/api/alerts/test", json={"kind": "summary"}, headers=h).status_code == 400
+
+
+
+def test_order_refs_are_exact_and_reservation_only_orders_listed(client):
+    h = login(client, "buyer")
+    item = make_item(client, h, initial_qty=100, unit_cost=2)
+    assert client.post("/api/reservations", json={"item_id": item["id"], "qty": 40, "order_ref": "A1"},
+                       headers=h).status_code == 200
+    r = client.post("/api/stock/out", json={"item_id": item["id"], "qty": 70, "order_ref": "A_"}, headers=h)
+    assert r.status_code == 400 and r.json()["detail"].startswith("Not enough")
+    assert client.get("/api/reports/order?ref=A%25", headers=h).json()["reserved"] == []
+    rows = client.get("/api/reports/usage-by-order", headers=h).json()["rows"]
+    a1 = next(x for x in rows if x["order_ref"] == "A1")
+    assert a1["reserved_cost"] == 80 and a1["last_used"] is None
+
+
+def test_auto_roll_numbers_skip_used(client):
+    h = login(client, "buyer")
+    item = fabric(client, h, track_rolls=True)
+    assert client.post("/api/stock/in", data={"item_id": item["id"], "qty": "5", "roll_no": "R02"},
+                       headers=h).status_code == 200
+    r = client.post("/api/stock/in", data={"item_id": item["id"], "qty": "5"}, headers=h)
+    assert r.status_code == 200, r.text
+    assert sorted(x["roll_no"] for x in r.json()["item"]["rolls"]) == ["R02", "R03"]
