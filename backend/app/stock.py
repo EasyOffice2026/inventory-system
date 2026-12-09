@@ -129,7 +129,7 @@ def order_reservation(db: Session, item: Item, order_ref: str | None) -> Reserva
         return None
     return (db.query(Reservation)
             .filter(Reservation.item_id == item.id, Reservation.status == "active",
-                    func.lower(Reservation.order_ref) == order_ref.strip().lower())
+                    func.lower(Reservation.order_ref) == func.lower(order_ref.strip()))
             .order_by(Reservation.id).first())
 
 

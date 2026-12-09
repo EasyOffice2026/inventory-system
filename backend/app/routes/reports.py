@@ -121,7 +121,7 @@ def order_detail(ref: str, user: User = Depends(manager), db: Session = Depends(
         raise HTTPException(400, "Order reference is required")
     q = (db.query(StockMovement).options(selectinload(StockMovement.item), selectinload(StockMovement.roll))
          .filter(StockMovement.company_id == user.company_id, StockMovement.type == "out"))
-    q = q.filter(StockMovement.order_ref.is_(None)) if ref == NO_ORDER else q.filter(func.lower(func.trim(StockMovement.order_ref)) == ref.lower())
+    q = q.filter(StockMovement.order_ref.is_(None)) if ref == NO_ORDER else q.filter(func.lower(func.trim(StockMovement.order_ref)) == func.lower(ref))
     acc = {}
     for m in q.all():
         a = acc.setdefault(m.item_id, {"item_id": m.item_id, "code": m.item.code, "name": m.item.name,
@@ -134,7 +134,7 @@ def order_detail(ref: str, user: User = Depends(manager), db: Session = Depends(
             for a in sorted(acc.values(), key=lambda a: a["code"])]
     reserved = (db.query(Reservation).options(selectinload(Reservation.item), selectinload(Reservation.creator))
                 .filter(Reservation.company_id == user.company_id, Reservation.status == "active",
-                        func.lower(Reservation.order_ref) == ref.lower()).all())
+                        func.lower(Reservation.order_ref) == func.lower(ref)).all())
     return {"order_ref": ref, "used": used, "total_cost": _r3(sum(u["cost"] for u in used)),
             "reserved": [reservation_out(r) for r in reserved],
             "reserved_cost": _r3(sum(from_units(r.remaining) * (r.item.unit_cost or 0) for r in reserved))}
