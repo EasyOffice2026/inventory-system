@@ -92,7 +92,7 @@ def sso(body: SsoIn, db: Session = Depends(get_db)):
             .filter(User.company_id == company.id, User.hrm_user_id == claims["hrm_user_id"]).first())
     if not user:
         user = User(company_id=company.id, hrm_user_id=claims["hrm_user_id"],
-                    username=f"hrm-{claims['hrm_user_id']}-{company.id}",
+                    username=f"hrm-{claims['hrm_user_id']}-{company.id}-{secrets.token_hex(4)}",
                     password_hash=hash_password(secrets.token_urlsafe(32)), name=claims.get("name") or "")
         db.add(user)
     elif not user.is_active:

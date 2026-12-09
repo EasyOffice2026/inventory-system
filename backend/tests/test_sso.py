@@ -82,3 +82,11 @@ def test_suspended_user_stays_suspended(client):
     owner = login(client, "owner", "owner-pass-1")
     assert client.put(f"/api/users/{uid}", json={"is_active": False}, headers=owner).status_code == 200
     assert sso(client, token()).status_code == 403
+
+
+def test_taken_username_does_not_block_sso(client):
+    cid = link_first_company(7)
+    owner = login(client, "owner", "owner-pass-1")
+    client.post("/api/users", json={"username": f"hrm-11-{cid}", "name": "x", "password": "squat-pass-1",
+                                     "role": "viewer"}, headers=owner)
+    assert sso(client, token()).status_code == 200
