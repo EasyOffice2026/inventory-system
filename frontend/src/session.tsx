@@ -38,6 +38,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => { if (e.key === "token") window.location.reload(); };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   const setLang = useCallback((l: "en" | "ar") => {
     setLangState(l);
     if (localStorage.getItem("token")) api.put("/api/auth/me", { language: l }).catch(() => undefined);
