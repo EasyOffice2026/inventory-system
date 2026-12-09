@@ -75,9 +75,12 @@ def _num(v, label):
     if v is None or str(v).strip() == "":
         return None
     try:
-        return float(str(v).replace(",", "").strip())
+        n = float(str(v).replace(",", "").strip())
     except ValueError:
         raise HTTPException(400, f"{label} must be a number")
+    if not math.isfinite(n):
+        raise HTTPException(400, f"{label} must be a number")
+    return n
 
 
 MAX_UNZIPPED = 50 * 1024 * 1024
