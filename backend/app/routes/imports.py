@@ -1,4 +1,6 @@
 import io
+import math
+import zipfile
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
@@ -78,7 +80,15 @@ def _num(v, label):
         raise HTTPException(400, f"{label} must be a number")
 
 
+MAX_UNZIPPED = 50 * 1024 * 1024
+
+
 def _read_rows(data: bytes):
+    try:
+        if sum(i.file_size for i in zipfile.ZipFile(io.BytesIO(data)).infolist()) > MAX_UNZIPPED:
+            raise HTTPException(400, "File is too large")
+    except zipfile.BadZipFile:
+        raise HTTPException(400, "Could not read the file. Upload the .xlsx template.")
     try:
         wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     except Exception:
