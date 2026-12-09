@@ -15,7 +15,7 @@ function headers(extra?: HeadersInit): Headers {
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, { ...init, headers: headers(init.headers) });
-  if (res.status === 401 && !path.startsWith("/api/auth/login")) {
+  if (res.status === 401 && !path.startsWith("/api/auth/login") && !path.startsWith("/api/auth/sso")) {
     localStorage.removeItem("token");
     window.location.href = "/login";
   }

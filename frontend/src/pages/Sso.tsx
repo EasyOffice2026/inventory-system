@@ -14,7 +14,6 @@ export default function Sso() {
     if (started.current || !token) return;
     started.current = true;
     window.history.replaceState(null, "", "/sso");
-    localStorage.removeItem("token");
     ssoLogin(token)
       .then(() => navigate("/", { replace: true }))
       .catch((err) => setError((err as Error).message));
