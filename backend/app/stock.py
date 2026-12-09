@@ -1,7 +1,7 @@
 from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import HTTPException
-from sqlalchemy import update
+from sqlalchemy import func, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -125,7 +125,7 @@ def order_reservation(db: Session, item: Item, order_ref: str | None) -> Reserva
         return None
     return (db.query(Reservation)
             .filter(Reservation.item_id == item.id, Reservation.status == "active",
-                    Reservation.order_ref.ilike(order_ref.strip()))
+                    func.lower(Reservation.order_ref) == order_ref.strip().lower())
             .order_by(Reservation.id).first())
 
 
