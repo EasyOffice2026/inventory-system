@@ -11,6 +11,7 @@ from app.auth import manager
 from app.db import get_db
 from app.models import UNITS, Category, Item, Location, Supplier, User
 from app.routes.items import ItemIn, _apply_fields
+from app.routes.stock import _cell
 from app.stock import apply_movement, new_roll, next_code, to_units
 
 router = APIRouter(prefix="/api/items/import", tags=["import"])
@@ -51,7 +52,7 @@ def template(user: User = Depends(manager), db: Session = Depends(get_db)):
     cats.append(["Type", "Name", "Prefix"])
     for c in (db.query(Category).filter(Category.company_id == user.company_id, Category.is_active.is_(True))
               .order_by(Category.type, Category.name)):
-        cats.append([c.type, c.name, c.code_prefix])
+        cats.append([_cell(c.type), _cell(c.name), _cell(c.code_prefix)])
     buf = io.BytesIO()
     wb.save(buf)
     buf.seek(0)
