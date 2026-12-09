@@ -1,6 +1,6 @@
 import os
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from jose import JWTError, jwt
@@ -79,7 +79,7 @@ def _sso_company(db: Session, claims: dict) -> Company:
 @router.post("/sso")
 def sso(body: SsoIn, db: Session = Depends(get_db)):
     claims = _sso_claims(body.token)
-    db.query(SsoToken).filter(SsoToken.expires_at < utcnow()).delete()
+    db.query(SsoToken).filter(SsoToken.expires_at < utcnow() - timedelta(minutes=5)).delete()
     db.add(SsoToken(jti=str(claims["jti"]),
                     expires_at=datetime.fromtimestamp(claims["exp"], timezone.utc).replace(tzinfo=None)))
     try:
