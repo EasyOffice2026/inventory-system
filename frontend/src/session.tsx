@@ -16,6 +16,14 @@ interface SessionValue {
 
 const SessionContext = createContext<SessionValue | null>(null);
 
+function tokenUser(token: string | null): string | null {
+  try {
+    return JSON.parse(atob(token!.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(() => !!localStorage.getItem("token") && window.location.pathname !== "/sso");
@@ -39,7 +47,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => { void refresh(); }, [refresh]);
 
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => { if (e.key === "token") window.location.reload(); };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "token" && tokenUser(e.newValue) !== tokenUser(e.oldValue)) window.location.reload();
+    };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
