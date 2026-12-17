@@ -6,7 +6,9 @@ import { useSession } from "../session";
 import { ErrorText } from "../ui";
 import PhotoButtons from "./PhotoButtons";
 
-export default function PhotoEditor({ draft, onChange }: { draft: PhotoDraft; onChange: (d: PhotoDraft) => void }) {
+export default function PhotoEditor({ draft, onChange, onBusy }: {
+  draft: PhotoDraft; onChange: (d: PhotoDraft) => void; onBusy?: (busy: boolean) => void;
+}) {
   const { t } = useSession();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -16,6 +18,7 @@ export default function PhotoEditor({ draft, onChange }: { draft: PhotoDraft; on
 
   const add = async (blobs: Blob[]) => {
     setBusy(true);
+    onBusy?.(true);
     try {
       const files = await Promise.all(blobs.map((b) => compressImage(b)));
       const entries = [...draft.entries, ...files.map((f, i) => ({ key: `n${Date.now()}-${i}`, url: URL.createObjectURL(f), file: f }))]
@@ -25,6 +28,7 @@ export default function PhotoEditor({ draft, onChange }: { draft: PhotoDraft; on
       setError(t((e as Error).message));
     } finally {
       setBusy(false);
+      onBusy?.(false);
     }
   };
   const remove = (e: PhotoEntry) => {

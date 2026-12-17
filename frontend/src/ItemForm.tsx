@@ -26,6 +26,7 @@ export default function ItemForm({ item, onClose, onSaved }: { item?: Item; onCl
   const [photos, setPhotos] = useState(() => initialDraft(item));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const set = (k: Exclude<keyof Form, "track_rolls">, v: string) => setF((p) => ({ ...p, [k]: v }));
   const cats = categories.filter((c) => c.type === f.type && (c.is_active || String(c.id) === f.category_id));
   const unitOptions = f.type === "stone" ? ["g"] : ["m", "yd"];
@@ -127,7 +128,7 @@ export default function ItemForm({ item, onClose, onSaved }: { item?: Item; onCl
             {f.track_rolls && <Field label={t("Dye lot of the opening roll")}><input className="input" dir="ltr" value={f.dye_lot} onChange={(e) => set("dye_lot", e.target.value)} /></Field>}
           </div>
         )}
-        <div className="sm:col-span-2"><PhotoEditor draft={photos} onChange={setPhotos} /></div>
+        <div className="sm:col-span-2"><PhotoEditor draft={photos} onChange={setPhotos} onBusy={setPhotoBusy} /></div>
         <Field label={t("Notes")} className="sm:col-span-2">
           <textarea className="input" rows={2} value={f.notes} onChange={(e) => set("notes", e.target.value)} />
         </Field>
@@ -135,7 +136,7 @@ export default function ItemForm({ item, onClose, onSaved }: { item?: Item; onCl
           <ErrorText error={error} />
           <div className="mt-2 flex justify-end gap-2">
             <button type="button" className="btn-secondary" onClick={onClose}>{t("Cancel")}</button>
-            <button className="btn-primary" disabled={busy}>{t("Save")}</button>
+            <button className="btn-primary" disabled={busy || photoBusy}>{t("Save")}</button>
           </div>
         </div>
       </form>
