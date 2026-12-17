@@ -1,4 +1,4 @@
-import { Star, Trash2 } from "lucide-react";
+import { ImageIcon, Star, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { compressImage, MAX_PHOTOS } from "../photos";
 import type { PhotoDraft, PhotoEntry } from "../photoDraft";
@@ -44,7 +44,13 @@ export default function PhotoEditor({ draft, onChange }: { draft: PhotoDraft; on
           {draft.entries.map((e) => (
             <div key={e.key} className={`overflow-hidden rounded-lg border ${draft.mainKey === e.key ? "border-brand-500 ring-2 ring-brand-200" : "border-gray-200"}`}>
               <div className="relative aspect-square bg-gray-100">
-                <img src={e.url} alt="" className="h-full w-full object-cover" />
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-2 text-center text-xs text-gray-500">
+                  <ImageIcon size={24} />
+                  <span className="line-clamp-2 break-all">{e.file?.name ?? ""}</span>
+                  <span className="text-[10px] text-gray-400">{t("Preview after saving")}</span>
+                </div>
+                <img src={e.url} alt="" className="relative h-full w-full object-cover"
+                  onError={(ev) => { ev.currentTarget.style.visibility = "hidden"; }} />
                 {draft.mainKey === e.key && <span className="absolute top-1 start-1 rounded bg-brand-600 px-1.5 py-0.5 text-[10px] font-medium text-white">{t("Main photo")}</span>}
               </div>
               <div className="flex border-t border-gray-100">

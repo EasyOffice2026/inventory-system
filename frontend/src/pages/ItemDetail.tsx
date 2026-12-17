@@ -119,7 +119,7 @@ export default function ItemDetail() {
           )}
           {manager && item.photos.length < MAX_PHOTOS && (
             <div className="mt-3">
-              <PhotoButtons room={MAX_PHOTOS - item.photos.length} onAdd={(b) => { setPhotoError(null); void upload(b); }} onError={setPhotoError} />
+              <PhotoButtons room={MAX_PHOTOS - item.photos.length} onAdd={(b) => void upload(b)} onError={setPhotoError} />
               {uploading && <p className="mt-2 text-xs text-gray-500">{t("Uploading photo…")}</p>}
             </div>
           )}

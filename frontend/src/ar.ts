@@ -200,4 +200,5 @@ export const AR: Record<string, string> = {
   "Match threshold must be between 50% and 99%": "يجب أن يكون حد المطابقة بين 50% و99%",
   "Photo recognition is not available": "التعرف على الصور غير متاح",
   "A photo search shows the best match only when its score is at least this value. Below it, the app shows \"No confident match\" and the five closest items. Start at 80% and adjust after testing with real items.": "يعرض البحث بالصورة أفضل مطابقة فقط عندما تكون نسبتها بهذه القيمة أو أعلى. وإذا كانت أقل، يعرض التطبيق \"لا توجد مطابقة مؤكدة\" وأقرب خمسة أصناف. ابدأ بـ 80% وعدّلها بعد التجربة على أصناف حقيقية.",
+  "Preview after saving": "المعاينة بعد الحفظ",
 };
