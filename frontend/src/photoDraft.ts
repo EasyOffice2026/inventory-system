@@ -17,7 +17,7 @@ export async function savePhotos(itemId: number, draft: PhotoDraft, original?: I
   const deleteNow = draft.removed.slice(0, needRoom);
   for (const id of deleteNow) await api.del(`/api/items/${itemId}/photos/${id}`);
   const ids: Record<string, number> = {};
-  let known = new Set((original?.photos ?? []).map((p) => p.id));
+  let known = new Set((original?.photos ?? []).map((p) => p.id).filter((id) => !deleteNow.includes(id)));
   for (const e of draft.entries) {
     if (e.photo) { ids[e.key] = e.photo.id; continue; }
     const fd = new FormData();
