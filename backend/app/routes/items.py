@@ -14,6 +14,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import can_see_costs, current_user, manager
+from app import vision
 from app.db import get_db
 from app.media import delete_upload, save_image, upload_path
 from app.models import UNITS, Category, FabricRoll, Item, ItemPhoto, Location, StockMovement, Supplier, UsageRequest, User
@@ -242,7 +243,8 @@ def add_photo(item_id: int, file: UploadFile = File(...), user: User = Depends(m
     if len(item.photos) >= MAX_PHOTOS:
         raise HTTPException(400, f"An item can have at most {MAX_PHOTOS} photos")
     url, thumb = save_image(file, f"items/{user.company_id}", thumb=400)
-    db.add(ItemPhoto(item_id=item.id, image_url=url, thumb_url=thumb, is_primary=not item.photos))
+    db.add(ItemPhoto(item_id=item.id, image_url=url, thumb_url=thumb, is_primary=not item.photos,
+                     embedding=vision.embed_upload(url)))
     db.commit()
     db.refresh(item)
     return item_out(item, True)

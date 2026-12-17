@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.auth import can_see_costs, current_user, manager
 from app.db import get_db
-from app.media import save_image
+from app.media import INVOICE_MAX_BYTES, save_image
 from app.models import StockMovement, Supplier, User
 from app.routes.items import get_item
 from app.serial import item_out, movement_out
@@ -68,7 +68,7 @@ def stock_in(item_id: int = Form(...), qty: float = Form(...), supplier_id: int 
     if unit_cost is not None and unit_cost < 0:
         raise HTTPException(400, "Unit cost cannot be negative")
     roll = new_roll(db, item, roll_no, dye_lot) if item.track_rolls else None
-    attachment = save_image(invoice, f"invoices/{user.company_id}")[0] if invoice and invoice.filename else None
+    attachment = save_image(invoice, f"invoices/{user.company_id}", max_bytes=INVOICE_MAX_BYTES)[0] if invoice and invoice.filename else None
     movement = apply_movement(
         db, item, to_units(qty), "in", user, roll=roll, supplier_id=supplier_id or item.supplier_id,
         unit_cost=unit_cost if unit_cost is not None else item.unit_cost,

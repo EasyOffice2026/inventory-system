@@ -1,8 +1,10 @@
-import { Archive, ArchiveRestore, ArrowDownToLine, ArrowUpFromLine, Bookmark, ClipboardList, ImagePlus, Layers, Pencil, Printer, SlidersHorizontal, Star, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Archive, ArchiveRestore, ArrowDownToLine, ArrowUpFromLine, Bookmark, ClipboardList, Layers, Pencil, Printer, SlidersHorizontal, Star, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api, canRequest, isManager, openFile, type Item, type Reservation } from "../api";
+import PhotoButtons from "../components/PhotoButtons";
 import ItemForm from "../ItemForm";
+import { compressImage, MAX_PHOTOS } from "../photos";
 import StockActionModal, { reasonLabel, type StockAction } from "../StockActions";
 import { useSession } from "../session";
 import { Empty, ErrorText, fmtDate, fmtMoney, fmtQty, MovementType, StatusBadge, useAsync } from "../ui";
@@ -32,27 +34,26 @@ export default function ItemDetail() {
   const [photoIdx, setPhotoIdx] = useState(0);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [copies, setCopies] = useState(1);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
 
   if (error) return <div className="card"><Empty>{t(error)}</Empty></div>;
   if (!item) return <div className="text-gray-400">…</div>;
   const photo = item.photos[Math.min(photoIdx, item.photos.length - 1)];
   const active = item.status === "active";
 
-  const upload = async (files: FileList | null) => {
-    if (!files) return;
-    setPhotoError(null);
-    const all = Array.from(files);
-    const room = 4 - item.photos.length;
+  const upload = async (blobs: Blob[]) => {
+    setUploading(true);
     try {
-      for (const f of all.slice(0, room)) {
+      for (const b of blobs) {
+        const f = await compressImage(b);
         const fd = new FormData();
-        fd.set("file", f);
+        fd.set("file", f, f.name);
         await api.form(`/api/items/${item.id}/photos`, fd);
       }
-      if (all.length > room) setPhotoError(t("Only 4 photos per item. Photos not added: {n}.", { n: all.length - room }));
     } catch (e) {
       setPhotoError(t((e as Error).message));
+    } finally {
+      setUploading(false);
     }
     reload();
   };
@@ -109,17 +110,17 @@ export default function ItemDetail() {
                 {p.is_primary && <Star size={12} className="absolute top-1 start-1 fill-amber-400 text-amber-400" />}
               </div>
             ))}
-            {manager && item.photos.length < 4 && (
-              <button onClick={() => fileRef.current?.click()} className="flex h-16 w-16 flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 text-[10px] text-gray-500 hover:border-brand-500">
-                <ImagePlus size={18} />{t("Add photo")}
-              </button>
-            )}
-            <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
           </div>
           {manager && photo && (
-            <div className="mt-2 flex gap-3 text-xs">
-              {!photo.is_primary && <button className="text-brand-600" onClick={() => photoAction(() => api.post(`/api/items/${item.id}/photos/${photo.id}/primary`))}>{t("Make main photo")}</button>}
-              <button className="flex items-center gap-1 text-red-600" onClick={() => window.confirm(t("Delete this photo?")) && photoAction(() => api.del(`/api/items/${item.id}/photos/${photo.id}`))}><Trash2 size={12} />{t("Delete photo")}</button>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {!photo.is_primary && <button className="btn-secondary" onClick={() => photoAction(() => api.post(`/api/items/${item.id}/photos/${photo.id}/primary`))}><Star size={16} />{t("Make main photo")}</button>}
+              <button className="btn-secondary text-red-600" onClick={() => window.confirm(t("Delete this photo?")) && photoAction(() => api.del(`/api/items/${item.id}/photos/${photo.id}`))}><Trash2 size={16} />{t("Delete photo")}</button>
+            </div>
+          )}
+          {manager && item.photos.length < MAX_PHOTOS && (
+            <div className="mt-3">
+              <PhotoButtons room={MAX_PHOTOS - item.photos.length} onAdd={(b) => void upload(b)} onError={setPhotoError} />
+              {uploading && <p className="mt-2 text-xs text-gray-500">{t("Uploading photo…")}</p>}
             </div>
           )}
           <ErrorText error={photoError} />
@@ -161,7 +162,7 @@ export default function ItemDetail() {
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4">
               <div className="flex items-center gap-1">
                 <button className="btn-secondary" onClick={() => openFile(`/api/items/labels/pdf?ids=${item.id}&copies=${copies}`)}><Printer size={16} />{t("Print label")}</button>
-                <input className="input w-16" type="number" min={1} max={50} value={copies} onChange={(e) => setCopies(Math.max(1, Number(e.target.value) || 1))} aria-label={t("Copies")} />
+                <input className="input w-16" type="number" inputMode="numeric" min={1} max={50} value={copies} onChange={(e) => setCopies(Math.max(1, Number(e.target.value) || 1))} aria-label={t("Copies")} />
               </div>
               {manager && <button className="btn-secondary" onClick={() => setEditing(true)}><Pencil size={16} />{t("Edit")}</button>}
               {manager && <button className="btn-secondary" onClick={archive}>{active ? <Archive size={16} /> : <ArchiveRestore size={16} />}{t(active ? "Archive" : "Restore")}</button>}

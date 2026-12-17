@@ -30,3 +30,27 @@
   .th { @apply px-3 py-2 text-start text-xs font-semibold uppercase tracking-wide text-gray-500 bg-gray-50; }
   .td { @apply px-3 py-2 text-sm border-t border-gray-100; }
 }
+
+/* Phones: 44 px touch targets, 16 px inputs (stops iOS zoom), tables become stacked cards. */
+@media (max-width: 767px) {
+  html, body { overflow-x: hidden; }
+  .input, .btn-primary, .btn-secondary, .btn-danger, .btn-success { min-height: 44px; }
+  main button:not([class*="absolute"]), main select, main a.btn-primary, main a.btn-secondary { min-height: 44px; }
+  .input, select.input, textarea.input { font-size: 16px; }
+  input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; }
+  table:not(.keep-table) { display: block; width: 100%; }
+  table:not(.keep-table) thead { display: none; }
+  table:not(.keep-table) tbody, table:not(.keep-table) tfoot { display: block; }
+  table:not(.keep-table) tr { display: block; padding: 6px 0; border-top: 1px solid var(--color-gray-200); }
+  table:not(.keep-table) tbody tr:first-child { border-top: 0; }
+  table:not(.keep-table) td {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    border-top: 0; padding: 4px 12px; text-align: end; white-space: normal; overflow-wrap: anywhere;
+  }
+  table:not(.keep-table) td > * { min-width: 0; }
+  table:not(.keep-table) td[data-label]::before {
+    content: attr(data-label); flex-shrink: 0; max-width: 45%; text-align: start;
+    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; color: var(--color-gray-500);
+  }
+  table:not(.keep-table) td:empty { display: none; }
+}

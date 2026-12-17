@@ -1,22 +1,31 @@
-import { ArrowLeftRight, BarChart3, ClipboardCheck, ClipboardList, Gem, LayoutDashboard, LogOut, ScanLine, Settings } from "lucide-react";
+import { ArrowLeftRight, BarChart3, ClipboardCheck, ClipboardList, Gem, LayoutDashboard, LogOut, Menu, ScanLine, Settings } from "lucide-react";
 import type { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { isManager } from "./api";
 import { useSession } from "./session";
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { me, t, lang, setLang, logout } = useSession();
   const manager = isManager(me);
+  const location = useLocation();
   const nav = [
-    { to: "/", label: "Dashboard", icon: LayoutDashboard, mobile: true },
-    { to: "/items", label: "Items", icon: Gem, mobile: true },
-    { to: "/scan", label: "Scan", icon: ScanLine, mobile: true },
-    { to: "/requests", label: manager ? "Approvals" : "My requests", icon: ClipboardList, mobile: true },
-    { to: "/movements", label: "History", icon: ArrowLeftRight, mobile: false },
-    ...(manager ? [{ to: "/count", label: "Stock count", icon: ClipboardCheck, mobile: false },
-      { to: "/reports", label: "Reports", icon: BarChart3, mobile: false }] : []),
-    { to: "/settings", label: "Settings", icon: Settings, mobile: true },
+    { to: "/", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/items", label: "Items", icon: Gem },
+    { to: "/scan", label: "Scan", icon: ScanLine },
+    { to: "/requests", label: manager ? "Approvals" : "My requests", icon: ClipboardList },
+    { to: "/movements", label: "Movements", icon: ArrowLeftRight },
+    ...(manager ? [{ to: "/count", label: "Stock count", icon: ClipboardCheck },
+      { to: "/reports", label: "Reports", icon: BarChart3 }] : []),
+    { to: "/settings", label: "Settings", icon: Settings },
   ];
+  const mobileNav = [
+    { to: "/", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/items", label: "Items", icon: Gem },
+    { to: "/scan", label: "Scan", icon: ScanLine },
+    { to: "/movements", label: "Movements", icon: ArrowLeftRight },
+    { to: "/more", label: "More", icon: Menu },
+  ];
+  const moreActive = ["/more", "/requests", "/count", "/reports", "/settings"].some((p) => location.pathname.startsWith(p));
   const company = lang === "ar" && me?.company.name_ar ? me.company.name_ar : me?.company.name;
   const linkCls = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium ${isActive ? "bg-white/15 text-white" : "text-white/70 hover:bg-white/10 hover:text-white"}`;
@@ -44,26 +53,20 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between bg-brand-900 px-4 py-3 text-white">
+      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between bg-brand-900 px-4 py-1 pt-[max(0.25rem,env(safe-area-inset-top))] text-white">
         <div className="flex items-center gap-2">
           <img src="/logo-mark-white.png" alt="" className="h-6" />
           <span className="text-sm font-semibold">{company}</span>
         </div>
-        <div className="flex gap-1">
-          {nav.filter((n) => !n.mobile).map((n) => (
-            <NavLink key={n.to} to={n.to} aria-label={t(n.label)} title={t(n.label)} className="rounded p-1 hover:bg-white/10"><n.icon size={16} /></NavLink>
-          ))}
-          <button className="rounded px-2 py-1 text-xs hover:bg-white/10" onClick={() => setLang(lang === "en" ? "ar" : "en")}>{lang === "en" ? "ع" : "EN"}</button>
-          <button className="rounded p-1 hover:bg-white/10" onClick={logout} aria-label={t("Log out")}><LogOut size={16} /></button>
-        </div>
+        <button className="flex h-11 min-w-11 items-center justify-center rounded px-2 text-sm hover:bg-white/10" onClick={() => setLang(lang === "en" ? "ar" : "en")}>{lang === "en" ? "ع" : "EN"}</button>
       </header>
 
-      <main className="flex-1 md:ms-60 p-4 pb-24 md:p-8 md:pb-8 max-w-7xl">{children}</main>
+      <main className="flex-1 min-w-0 md:ms-60 p-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-4 md:p-8 md:pb-8 max-w-7xl">{children}</main>
 
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)]">
-        {nav.filter((n) => n.mobile).map((n) => (
+        {mobileNav.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === "/"}
-            className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] ${isActive ? "text-brand-600" : "text-gray-500"}`}>
+            className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] ${isActive || (n.to === "/more" && moreActive) ? "text-brand-600" : "text-gray-500"}`}>
             <n.icon size={20} />{t(n.label)}
           </NavLink>
         ))}

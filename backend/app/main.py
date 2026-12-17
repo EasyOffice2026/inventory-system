@@ -1,4 +1,5 @@
 import logging
+import mimetypes
 import os
 from contextlib import asynccontextmanager
 
@@ -12,7 +13,8 @@ from app.alerts import start_worker, stop_worker
 from app.db import Base, SessionLocal, UPLOAD_DIR, engine, migrate
 from app.companies import new_company
 from app.models import Company, User
-from app.routes import alerts, auth, dashboard, imports, items, reports, requests, reservations, settings, stock
+from app.routes import alerts, auth, dashboard, imports, items, reports, requests, reservations, scan, settings, stock
+from app.vision import start_backfill
 
 log = logging.getLogger("inventory")
 
@@ -22,16 +24,18 @@ async def lifespan(_app):
     migrate()
     seed()
     start_worker()
+    start_backfill()
     yield
     stop_worker()
 
 
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 app = FastAPI(title="Nexera Inventory", lifespan=lifespan)
 origins = [o for o in os.environ.get("CORS_ORIGINS", "").split(",") if o]
 if origins:
     app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
 
-for module in (auth, settings, imports, items, stock, requests, reservations, reports, alerts, dashboard):
+for module in (auth, settings, imports, items, stock, requests, reservations, reports, alerts, dashboard, scan):
     app.include_router(module.router)
 
 

@@ -6,7 +6,7 @@ import AlertSettings from "./AlertSettings";
 import { useSession } from "../session";
 import { Empty, ErrorText, Field, Modal, PageHeader, useAsync } from "../ui";
 
-type Tab = "account" | "users" | "categories" | "suppliers" | "locations" | "whatsapp";
+type Tab = "account" | "users" | "categories" | "suppliers" | "locations" | "whatsapp" | "scan";
 
 export default function Settings() {
   const { t, me } = useSession();
@@ -15,15 +15,15 @@ export default function Settings() {
     ["account", "My account"],
     ...(me?.role === "owner" ? [["users", "Users & roles"] as [Tab, string]] : []),
     ...(manager ? [["categories", "Categories"], ["suppliers", "Suppliers"], ["locations", "Locations"]] as [Tab, string][] : []),
-    ...(me?.role === "owner" ? [["whatsapp", "WhatsApp alerts"] as [Tab, string]] : []),
+    ...(me?.role === "owner" ? [["whatsapp", "WhatsApp alerts"], ["scan", "Photo scan"]] as [Tab, string][] : []),
   ];
   const [tab, setTab] = useState<Tab>("account");
   return (
     <div>
       <PageHeader title={t("Settings")} />
-      <div className="mb-4 flex gap-1 overflow-x-auto border-b border-gray-200">
+      <div className="mb-4 flex flex-wrap gap-1 border-b border-gray-200">
         {tabs.map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${tab === k ? "border-brand-600 text-brand-700" : "border-transparent text-gray-500"}`}>{t(l)}</button>
+          <button key={k} onClick={() => setTab(k)} className={`min-h-11 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${tab === k ? "border-brand-600 text-brand-700" : "border-transparent text-gray-500"}`}>{t(l)}</button>
         ))}
       </div>
       {tab === "account" && <Account />}
@@ -32,7 +32,38 @@ export default function Settings() {
       {tab === "suppliers" && <SimpleList kind="suppliers" />}
       {tab === "locations" && <SimpleList kind="locations" />}
       {tab === "whatsapp" && <AlertSettings />}
+      {tab === "scan" && <ScanSettings />}
     </div>
+  );
+}
+
+function ScanSettings() {
+  const { t } = useSession();
+  const { data, reload } = useAsync(() => api.get<{ match_threshold: number; enabled: boolean }>("/api/scan/settings"), []);
+  const [value, setValue] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (!data) return <div className="text-gray-400">…</div>;
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null); setMsg(null);
+    try {
+      await api.put("/api/scan/settings", { match_threshold: Number(value ?? data.match_threshold) });
+      setMsg(t("Saved.")); setValue(null); reload();
+    } catch (err) { setError(t((err as Error).message)); }
+  };
+  return (
+    <form onSubmit={save} className="card max-w-md space-y-3 p-5">
+      <Field label={t("Confident match threshold (%)")}>
+        <input className="input w-32" type="number" inputMode="numeric" min={50} max={99} required
+          value={value ?? data.match_threshold} onChange={(e) => setValue(e.target.value)} />
+      </Field>
+      <p className="text-xs text-gray-500">{t("A photo search shows the best match only when its score is at least this value. Below it, the app shows \"No confident match\" and the five closest items. Start at 80% and adjust after testing with real items.")}</p>
+      {!data.enabled && <p className="text-xs text-amber-700">{t("Photo recognition is not available")}</p>}
+      {msg && <p className="text-sm text-emerald-700">{msg}</p>}
+      <ErrorText error={error} />
+      <button className="btn-primary">{t("Save")}</button>
+    </form>
   );
 }
 
