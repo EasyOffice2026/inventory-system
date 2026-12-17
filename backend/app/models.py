@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import (Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text,
+from sqlalchemy import (Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, String, Text,
                         UniqueConstraint)
 from sqlalchemy.orm import relationship
 
@@ -29,6 +29,7 @@ class Company(Base):
     name_ar = Column(String)
     currency = Column(String, default="KWD", nullable=False)
     hrm_brand_id = Column(Integer)
+    match_threshold = Column(Integer, default=80, nullable=False)
     created_at = Column(DateTime, default=utcnow)
 
 
@@ -139,6 +140,7 @@ class ItemPhoto(Base):
     image_url = Column(String, nullable=False)
     thumb_url = Column(String, nullable=False)
     is_primary = Column(Boolean, default=False, nullable=False)
+    embedding = Column(LargeBinary)
     created_at = Column(DateTime, default=utcnow)
 
 

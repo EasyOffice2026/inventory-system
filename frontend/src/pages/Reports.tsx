@@ -54,7 +54,7 @@ export default function Reports() {
       <PageHeader title={t("Reports")}>
         <button className="btn-secondary" onClick={exportXlsx}><Download size={16} />{t("Export Excel")}</button>
       </PageHeader>
-      <div className="mb-4 flex gap-1 overflow-x-auto border-b border-gray-200">
+      <div className="mb-4 flex flex-wrap gap-1 border-b border-gray-200">
         {TABS.map(([k, l]) => (
           <button key={k} onClick={() => setKind(k)} className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${kind === k ? "border-brand-600 text-brand-700" : "border-transparent text-gray-500"}`}>{t(l)}</button>
         ))}
@@ -68,9 +68,9 @@ export default function Reports() {
       {kind === "reorder" && (
         <div className="card mb-3 p-3 text-sm">
           <div className="flex flex-wrap items-end gap-3">
-            <label>{t("Average usage over (months)")}<input className="input w-28" type="number" min={1} max={24} value={months} onChange={(e) => setMonths(e.target.value)} /></label>
-            <label>{t("Months to cover")}<input className="input w-28" type="number" min={0.5} max={12} step={0.5} value={cover} onChange={(e) => setCover(e.target.value)} /></label>
-            <label>{t("Season factor")}<input className="input w-28" type="number" min={0.1} max={5} step={0.1} value={factor} onChange={(e) => setFactor(e.target.value)} /></label>
+            <label>{t("Average usage over (months)")}<input className="input w-28" type="number" inputMode="decimal" min={1} max={24} value={months} onChange={(e) => setMonths(e.target.value)} /></label>
+            <label>{t("Months to cover")}<input className="input w-28" type="number" inputMode="decimal" min={0.5} max={12} step={0.5} value={cover} onChange={(e) => setCover(e.target.value)} /></label>
+            <label>{t("Season factor")}<input className="input w-28" type="number" inputMode="decimal" min={0.1} max={5} step={0.1} value={factor} onChange={(e) => setFactor(e.target.value)} /></label>
           </div>
           <p className="mt-2 text-xs text-gray-500">{t("Suggested order = average monthly use × months to cover × season factor + minimum level − available stock. Use a factor above 1 before busy seasons (e.g. 1.5 before Eid or wedding season).")}</p>
         </div>

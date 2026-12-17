@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { api, type Item } from "./api";
+import PhotoEditor from "./components/PhotoEditor";
+import { initialDraft, savePhotos } from "./photoDraft";
 import { useLookups } from "./lookups";
 import { useSession } from "./session";
 import { ErrorText, Field, Modal } from "./ui";
@@ -21,6 +23,7 @@ export default function ItemForm({ item, onClose, onSaved }: { item?: Item; onCl
     pieces_per_gram: item?.pieces_per_gram ? String(item.pieces_per_gram) : "", notes: item?.notes ?? "", initial_qty: "",
     track_rolls: false, dye_lot: "",
   });
+  const [photos, setPhotos] = useState(() => initialDraft(item));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: Exclude<keyof Form, "track_rolls">, v: string) => setF((p) => ({ ...p, [k]: v }));
@@ -45,6 +48,11 @@ export default function ItemForm({ item, onClose, onSaved }: { item?: Item; onCl
           ...body, type: f.type, initial_qty: num(f.initial_qty),
           track_rolls: f.type === "fabric" && f.track_rolls, dye_lot: f.track_rolls ? f.dye_lot : null,
         });
+      try {
+        await savePhotos(saved.id, photos, item);
+      } catch (err) {
+        window.alert(`${t("The item was saved, but a photo could not be saved")}: ${t((err as Error).message)}`);
+      }
       onSaved(saved);
     } catch (err) {
       setError(t((err as Error).message));
@@ -86,7 +94,7 @@ export default function ItemForm({ item, onClose, onSaved }: { item?: Item; onCl
           </select>
         </Field>
         <Field label={`${t("Unit cost")} (KWD / ${f.unit})`}>
-          <input className="input" type="number" step="0.0001" min="0" value={f.unit_cost} onChange={(e) => set("unit_cost", e.target.value)} />
+          <input className="input" type="number" inputMode="decimal" step="0.0001" min="0" value={f.unit_cost} onChange={(e) => set("unit_cost", e.target.value)} />
         </Field>
         <Field label={t("Supplier")}>
           <select className="input" value={f.supplier_id} onChange={(e) => set("supplier_id", e.target.value)}>
@@ -101,16 +109,16 @@ export default function ItemForm({ item, onClose, onSaved }: { item?: Item; onCl
           </select>
         </Field>
         <Field label={`${t("Minimum stock level")} (${f.unit})`}>
-          <input className="input" type="number" step="0.01" min="0" value={f.min_stock} onChange={(e) => set("min_stock", e.target.value)} />
+          <input className="input" type="number" inputMode="decimal" step="0.01" min="0" value={f.min_stock} onChange={(e) => set("min_stock", e.target.value)} />
         </Field>
         {f.type === "stone" && (
           <Field label={t("Approx. pieces per gram (optional)")}>
-            <input className="input" type="number" step="0.01" min="0" value={f.pieces_per_gram} onChange={(e) => set("pieces_per_gram", e.target.value)} />
+            <input className="input" type="number" inputMode="decimal" step="0.01" min="0" value={f.pieces_per_gram} onChange={(e) => set("pieces_per_gram", e.target.value)} />
           </Field>
         )}
         {!item && (
           <Field label={`${t("Opening stock")} (${f.unit})`}>
-            <input className="input" type="number" step="0.01" min="0" value={f.initial_qty} onChange={(e) => set("initial_qty", e.target.value)} />
+            <input className="input" type="number" inputMode="decimal" step="0.01" min="0" value={f.initial_qty} onChange={(e) => set("initial_qty", e.target.value)} />
           </Field>
         )}
         {!item && f.type === "fabric" && (
@@ -119,6 +127,7 @@ export default function ItemForm({ item, onClose, onSaved }: { item?: Item; onCl
             {f.track_rolls && <Field label={t("Dye lot of the opening roll")}><input className="input" dir="ltr" value={f.dye_lot} onChange={(e) => set("dye_lot", e.target.value)} /></Field>}
           </div>
         )}
+        <div className="sm:col-span-2"><PhotoEditor draft={photos} onChange={setPhotos} /></div>
         <Field label={t("Notes")} className="sm:col-span-2">
           <textarea className="input" rows={2} value={f.notes} onChange={(e) => set("notes", e.target.value)} />
         </Field>

@@ -47,6 +47,8 @@ ADDED_COLUMNS = [
     ("usage_requests", "roll_id", "INTEGER REFERENCES fabric_rolls(id)"),
     ("companies", "hrm_brand_id", "INTEGER"),
     ("users", "hrm_user_id", "INTEGER"),
+    ("companies", "match_threshold", "INTEGER NOT NULL DEFAULT 80"),
+    ("item_photos", "embedding", "{blob}"),
 ]
 ADDED_INDEXES = [
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_companies_hrm_brand ON companies (hrm_brand_id)",
@@ -56,11 +58,12 @@ ADDED_INDEXES = [
 
 def migrate():
     from sqlalchemy import inspect, text
-    false = "false" if engine.dialect.name == "postgresql" else "0"
+    pg = engine.dialect.name == "postgresql"
+    false, blob = ("false", "BYTEA") if pg else ("0", "BLOB")
     with engine.begin() as conn:
         insp = inspect(conn)
         for table, column, ddl in ADDED_COLUMNS:
             if column not in {c["name"] for c in insp.get_columns(table)}:
-                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl.format(false=false)}"))
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl.format(false=false, blob=blob)}"))
         for ddl in ADDED_INDEXES:
             conn.execute(text(ddl))

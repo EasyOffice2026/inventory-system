@@ -125,7 +125,7 @@ export default function StockActionModal({ item, action, onClose, onDone }: { it
                 </select>
               </Field>
               <Field label={`${t("Unit cost")} (KWD / ${item.unit})`}>
-                <input className="input" type="number" step="0.0001" min="0" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} />
+                <input className="input" type="number" inputMode="decimal" step="0.0001" min="0" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} />
               </Field>
             </div>
             <Field label={t("Invoice number")}><input className="input" value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} /></Field>

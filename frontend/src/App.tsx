@@ -4,6 +4,7 @@ import Dashboard from "./pages/Dashboard";
 import ItemDetail, { ItemByCode } from "./pages/ItemDetail";
 import Items from "./pages/Items";
 import Login from "./pages/Login";
+import More from "./pages/More";
 import Movements from "./pages/Movements";
 import Reports from "./pages/Reports";
 import Requests from "./pages/Requests";
@@ -31,6 +32,8 @@ export default function App() {
         <Route path="/items/:id" element={<ItemDetail />} />
         <Route path="/i/:code" element={<ItemByCode />} />
         <Route path="/scan" element={<Scan />} />
+        <Route path="/scan/:id" element={<Scan />} />
+        <Route path="/more" element={<More />} />
         <Route path="/requests" element={<Requests />} />
         <Route path="/movements" element={<Movements />} />
         {manager && <Route path="/count" element={<StockCount />} />}
