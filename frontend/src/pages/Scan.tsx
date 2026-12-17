@@ -35,6 +35,7 @@ export default function Scan() {
   const go = async (raw: string) => {
     const code = codeFrom(raw);
     if (!code) return;
+    setScanning(false);
     try {
       const item = await api.get<Item>(`/api/items/by-code/${encodeURIComponent(code)}`);
       navigate(`/scan/${item.id}`);
