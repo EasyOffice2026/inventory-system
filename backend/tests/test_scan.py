@@ -101,3 +101,15 @@ def test_large_catalogue_uses_centered_scores(client):
     res = scan(client, h, png(colors[3]))
     assert res["results"][0]["item"]["id"] == ids[3] and res["results"][0]["score"] == 100 and res["confident"]
     assert len(res["results"]) == 5 and all(r["score"] < 100 for r in res["results"][1:])
+
+
+def test_invoice_photos_keep_15_mb_limit(client):
+    import os
+    h = login(client, "owner", "owner-pass-1")
+    item = make_item(client, h)
+    buf = io.BytesIO()
+    Image.frombytes("RGB", (2000, 2000), os.urandom(2000 * 2000 * 3)).save(buf, "PNG")
+    assert 10 * 1024 * 1024 < len(buf.getvalue()) < 15 * 1024 * 1024
+    r = client.post("/api/stock/in", data={"item_id": item["id"], "qty": "5"},
+                    files={"invoice": ("inv.png", buf.getvalue(), "image/png")}, headers=h)
+    assert r.status_code == 200, r.text

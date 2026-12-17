@@ -11,14 +11,16 @@ register_heif_opener()
 from app.db import UPLOAD_DIR
 
 MAX_BYTES = 10 * 1024 * 1024
+INVOICE_MAX_BYTES = 15 * 1024 * 1024
 MAX_PIXELS = 60_000_000
 
 
-def save_image(upload: UploadFile, folder: str, size: int = 1600, thumb: int | None = None):
+def save_image(upload: UploadFile, folder: str, size: int = 1600, thumb: int | None = None,
+               max_bytes: int = MAX_BYTES):
     """Stores a re-encoded JPEG (strips metadata, fixes rotation). Returns (url, thumb_url)."""
-    data = upload.file.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
-        raise HTTPException(400, "Image is larger than 10 MB")
+    data = upload.file.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise HTTPException(400, f"Image is larger than {max_bytes // (1024 * 1024)} MB")
     img = open_image(data, size)
     os.makedirs(os.path.join(UPLOAD_DIR, folder), exist_ok=True)
     name = uuid.uuid4().hex
