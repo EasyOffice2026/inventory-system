@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ClipboardCheck, ClipboardList, Gem, LayoutDashboard, LogOut, ScanLine, Settings } from "lucide-react";
+import { ArrowLeftRight, BarChart3, ClipboardCheck, ClipboardList, Gem, LayoutDashboard, LogOut, ScanLine, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { isManager } from "./api";
@@ -13,7 +13,8 @@ export default function Layout({ children }: { children: ReactNode }) {
     { to: "/scan", label: "Scan", icon: ScanLine, mobile: true },
     { to: "/requests", label: manager ? "Approvals" : "My requests", icon: ClipboardList, mobile: true },
     { to: "/movements", label: "History", icon: ArrowLeftRight, mobile: false },
-    ...(manager ? [{ to: "/count", label: "Stock count", icon: ClipboardCheck, mobile: false }] : []),
+    ...(manager ? [{ to: "/count", label: "Stock count", icon: ClipboardCheck, mobile: false },
+      { to: "/reports", label: "Reports", icon: BarChart3, mobile: false }] : []),
     { to: "/settings", label: "Settings", icon: Settings, mobile: true },
   ];
   const company = lang === "ar" && me?.company.name_ar ? me.company.name_ar : me?.company.name;

@@ -21,6 +21,7 @@ class UserIn(BaseModel):
     language: str | None = None
     password: str | None = None
     is_active: bool | None = None
+    whatsapp_alerts: bool | None = None
 
 
 class CategoryIn(BaseModel):
@@ -79,7 +80,8 @@ def create_user(body: UserIn, user: User = Depends(owner), db: Session = Depends
     if db.query(User).filter(User.username == username).first():
         raise HTTPException(400, "Username already taken")
     u = User(company_id=user.company_id, username=username, name=body.name.strip(), phone=body.phone,
-             role=body.role, language=body.language or "en", password_hash=hash_password(body.password))
+             role=body.role, language=body.language or "en", password_hash=hash_password(body.password),
+             whatsapp_alerts=bool(body.whatsapp_alerts))
     db.add(u)
     db.commit()
     return user_out(u)
@@ -91,7 +93,7 @@ def update_user(user_id: int, body: UserIn, user: User = Depends(owner), db: Ses
     u = _own(db, User, user_id, user)
     if u.id == user.id and (body.role not in (None, "owner") or body.is_active is False):
         raise HTTPException(400, "You cannot remove your own owner access")
-    for field in ("name", "phone", "role", "language", "is_active"):
+    for field in ("name", "phone", "role", "language", "is_active", "whatsapp_alerts"):
         value = getattr(body, field)
         if value is not None:
             setattr(u, field, value)

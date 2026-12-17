@@ -2,10 +2,11 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { api, isManager, type Category, type Location, type Role, type Supplier, type UserRow } from "../api";
 import { roleLabel } from "../Layout";
+import AlertSettings from "./AlertSettings";
 import { useSession } from "../session";
 import { Empty, ErrorText, Field, Modal, PageHeader, useAsync } from "../ui";
 
-type Tab = "account" | "users" | "categories" | "suppliers" | "locations";
+type Tab = "account" | "users" | "categories" | "suppliers" | "locations" | "whatsapp";
 
 export default function Settings() {
   const { t, me } = useSession();
@@ -14,6 +15,7 @@ export default function Settings() {
     ["account", "My account"],
     ...(me?.role === "owner" ? [["users", "Users & roles"] as [Tab, string]] : []),
     ...(manager ? [["categories", "Categories"], ["suppliers", "Suppliers"], ["locations", "Locations"]] as [Tab, string][] : []),
+    ...(me?.role === "owner" ? [["whatsapp", "WhatsApp alerts"] as [Tab, string]] : []),
   ];
   const [tab, setTab] = useState<Tab>("account");
   return (
@@ -29,6 +31,7 @@ export default function Settings() {
       {tab === "categories" && <Categories />}
       {tab === "suppliers" && <SimpleList kind="suppliers" />}
       {tab === "locations" && <SimpleList kind="locations" />}
+      {tab === "whatsapp" && <AlertSettings />}
     </div>
   );
 }
@@ -88,7 +91,7 @@ function Users() {
   };
   return (
     <div>
-      <div className="mb-3 flex justify-end"><button className="btn-primary" onClick={() => { setError(null); setEdit({ role: "workshop", language: "en", is_active: true }); }}><Plus size={16} />{t("Add user")}</button></div>
+      <div className="mb-3 flex justify-end"><button className="btn-primary" onClick={() => { setError(null); setEdit({ role: "workshop", language: "en", is_active: true, whatsapp_alerts: false }); }}><Plus size={16} />{t("Add user")}</button></div>
       <div className="card overflow-x-auto">
         <table className="w-full">
           <thead><tr><th className="th">{t("Name")}</th><th className="th">{t("Username")}</th><th className="th">{t("Role")}</th><th className="th">{t("Phone")}</th><th className="th">{t("Status")}</th></tr></thead>
@@ -114,6 +117,9 @@ function Users() {
             <Field label={edit.id ? t("New password (leave empty to keep)") : t("Password (min. 8 characters)")}>
               <input className="input" type="text" minLength={8} required={!edit.id} value={edit.password ?? ""} onChange={(e) => setEdit({ ...edit, password: e.target.value })} />
             </Field>
+            {(edit.role === "owner" || edit.role === "purchasing") && (
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!edit.whatsapp_alerts} onChange={(e) => setEdit({ ...edit, whatsapp_alerts: e.target.checked })} />{t("WhatsApp alerts (low stock and new requests)")}</label>
+            )}
             {edit.id && edit.id !== me?.id && (
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.is_active} onChange={(e) => setEdit({ ...edit, is_active: e.target.checked })} />{t("Active")}</label>
             )}

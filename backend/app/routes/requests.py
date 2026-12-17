@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, selectinload
 
@@ -9,7 +9,8 @@ from app.db import get_db
 from app.models import MANAGE_ROLES, Item, UsageRequest, User
 from app.routes.items import get_item
 from app.serial import request_out
-from app.stock import apply_movement, from_units, to_units
+from app.alerts import notify_request
+from app.stock import available, deduct_for_order, from_units, get_roll, order_reservation, to_units
 
 router = APIRouter(prefix="/api/requests", tags=["usage requests"])
 requester = require("owner", "purchasing", "workshop")
@@ -18,12 +19,14 @@ requester = require("owner", "purchasing", "workshop")
 class RequestIn(BaseModel):
     item_id: int
     qty: float
+    roll_id: int | None = None
     order_ref: str | None = None
     note: str | None = None
 
 
 class DecisionIn(BaseModel):
     note: str | None = None
+    roll_id: int | None = None
 
 
 def _get(db: Session, rid: int, user: User) -> UsageRequest:
@@ -38,17 +41,27 @@ def _now():
 
 
 @router.post("")
-def create_request(body: RequestIn, user: User = Depends(requester), db: Session = Depends(get_db)):
+def create_request(body: RequestIn, tasks: BackgroundTasks, user: User = Depends(requester),
+                   db: Session = Depends(get_db)):
     item = get_item(db, body.item_id, user)
     if item.status != "active":
         raise HTTPException(400, "Item is archived")
     qty = to_units(body.qty)
-    if qty > item.current_qty:
-        raise HTTPException(400, f"Not enough stock. Available: {from_units(item.current_qty)} {item.unit}")
+    order_ref = (body.order_ref or "").strip() or None
+    res = order_reservation(db, item, order_ref)
+    free = available(item) + (res.remaining if res else 0)
+    if qty > free:
+        raise HTTPException(400, f"Not enough stock. Available: {from_units(free)} {item.unit}")
+    roll = get_roll(db, item, body.roll_id)
+    if roll and qty > roll.length_remaining:
+        raise HTTPException(400, f"Not enough on roll {roll.roll_no}. Available: "
+                                 f"{from_units(roll.length_remaining)} {item.unit}")
     r = UsageRequest(company_id=user.company_id, item_id=item.id, qty=qty, requested_by=user.id,
-                     order_ref=(body.order_ref or "").strip() or None, note=(body.note or "").strip() or None)
+                     roll_id=roll.id if roll else None, order_ref=order_ref,
+                     note=(body.note or "").strip() or None)
     db.add(r)
     db.commit()
+    tasks.add_task(notify_request, r.id)
     return request_out(r)
 
 
@@ -56,6 +69,9 @@ def create_request(body: RequestIn, user: User = Depends(requester), db: Session
 def list_requests(status: str | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
     q = (db.query(UsageRequest)
          .options(selectinload(UsageRequest.item).selectinload(Item.photos),
+                  selectinload(UsageRequest.item).selectinload(Item.rolls),
+                  selectinload(UsageRequest.item).selectinload(Item.reservations),
+                  selectinload(UsageRequest.roll),
                   selectinload(UsageRequest.requester), selectinload(UsageRequest.decider))
          .filter(UsageRequest.company_id == user.company_id))
     if user.role not in MANAGE_ROLES:
@@ -82,10 +98,11 @@ def _claim(db: Session, r: UsageRequest, values: dict):
 def approve(rid: int, body: DecisionIn, user: User = Depends(manager), db: Session = Depends(get_db)):
     r = _get(db, rid, user)
     _pending(r)
+    roll = get_roll(db, r.item, body.roll_id) if body.roll_id else r.roll
     _claim(db, r, {"status": "approved", "decided_by": user.id, "decided_at": _now(),
-                   "decision_note": (body.note or "").strip() or None})
-    apply_movement(db, r.item, -r.qty, "out", user, order_ref=r.order_ref, taken_by=r.requester.name,
-                   note=r.note, usage_request_id=r.id, approved_by=user.id)
+                   "decision_note": (body.note or "").strip() or None, "roll_id": roll.id if roll else None})
+    deduct_for_order(db, r.item, r.qty, user, r.order_ref, roll=roll, taken_by=r.requester.name,
+                     note=r.note, usage_request_id=r.id, approved_by=user.id)
     db.commit()
     db.refresh(r)
     return request_out(r)

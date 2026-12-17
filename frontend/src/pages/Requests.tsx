@@ -20,6 +20,17 @@ export default function Requests() {
 
   const act = async (r: UsageRequest, verb: "approve" | "reject" | "cancel") => {
     let note: string | null = null;
+    let rollId: number | undefined;
+    if (verb === "approve" && r.track_rolls && !r.roll_id) {
+      const options = r.rolls.filter((x) => x.length_remaining >= r.qty);
+      if (!options.length) { setError(t("No single roll has enough fabric for this request.")); return; }
+      const list = options.map((x) => `${x.roll_no}${x.dye_lot ? ` (${x.dye_lot})` : ""}: ${fmtQty(x.length_remaining, r.unit)}`).join("\n");
+      const pick = window.prompt(`${t("Which roll? Type the roll number.")}\n${list}`, options[0].roll_no);
+      if (pick === null) return;
+      const roll = options.find((x) => x.roll_no.toLowerCase() === pick.trim().toLowerCase());
+      if (!roll) { setError(t("Invalid roll")); return; }
+      rollId = roll.id;
+    }
     if (verb === "reject") {
       note = window.prompt(t("Reason for rejecting (optional)")) ;
       if (note === null) return;
@@ -27,7 +38,7 @@ export default function Requests() {
     setBusy(r.id);
     setError(null);
     try {
-      await api.post(`/api/requests/${r.id}/${verb}`, verb === "cancel" ? undefined : { note });
+      await api.post(`/api/requests/${r.id}/${verb}`, verb === "cancel" ? undefined : { note, roll_id: rollId });
       reload();
     } catch (e) {
       setError(t((e as Error).message));
@@ -55,6 +66,7 @@ export default function Requests() {
               <div className="min-w-0 flex-1">
                 <Link to={`/items/${r.item_id}`} className="text-sm font-medium hover:underline"><span dir="ltr">{r.item_code}</span> · {r.item_name}</Link>
                 <div className="text-sm"><b dir="ltr">{fmtQty(r.qty, r.unit)}</b>
+                  {r.roll_no && <span className="text-gray-500"> · {t("Roll")} {r.roll_no}</span>}
                   {r.order_ref && <span className="text-gray-500"> · {t("Order")} {r.order_ref}</span>}
                   {r.status === "pending" && <span className={`text-xs ${r.qty > r.available ? "text-red-600" : "text-gray-400"}`}> · {t("Available")} <span dir="ltr">{fmtQty(r.available, r.unit)}</span></span>}
                 </div>

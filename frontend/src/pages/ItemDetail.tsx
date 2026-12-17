@@ -1,7 +1,7 @@
-import { Archive, ArchiveRestore, ArrowDownToLine, ArrowUpFromLine, ClipboardList, ImagePlus, Pencil, Printer, SlidersHorizontal, Star, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDownToLine, ArrowUpFromLine, Bookmark, ClipboardList, ImagePlus, Layers, Pencil, Printer, SlidersHorizontal, Star, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { api, canRequest, isManager, openFile, type Item } from "../api";
+import { api, canRequest, isManager, openFile, type Item, type Reservation } from "../api";
 import ItemForm from "../ItemForm";
 import StockActionModal, { reasonLabel, type StockAction } from "../StockActions";
 import { useSession } from "../session";
@@ -24,7 +24,9 @@ export default function ItemDetail() {
   const { t, me, lang } = useSession();
   const navigate = useNavigate();
   const manager = isManager(me);
-  const { data: item, reload, error } = useAsync(() => api.get<Item>(`/api/items/${id}`), [id]);
+  const { data: item, reload: reloadItem, error } = useAsync(() => api.get<Item>(`/api/items/${id}`), [id]);
+  const { data: reservations, reload: reloadRes } = useAsync(() => api.get<Reservation[]>(`/api/reservations?item_id=${id}`), [id]);
+  const reload = () => { reloadItem(); reloadRes(); };
   const [action, setAction] = useState<StockAction | null>(null);
   const [editing, setEditing] = useState(false);
   const [photoIdx, setPhotoIdx] = useState(0);
@@ -55,6 +57,23 @@ export default function ItemDetail() {
     reload();
   };
   const photoAction = async (fn: () => Promise<unknown>) => { await fn(); setPhotoIdx(0); reload(); };
+  const enableRolls = async () => {
+    const lot = window.prompt(t("Switch to roll tracking? Current stock becomes roll R01. Dye lot of that roll (optional):"), "");
+    if (lot === null) return;
+    try { await api.post(`/api/items/${item.id}/rolls/enable`, { dye_lot: lot }); reload(); }
+    catch (e) { window.alert(t((e as Error).message)); }
+  };
+  const editLot = async (rollId: number, current?: string) => {
+    const lot = window.prompt(t("Dye lot"), current ?? "");
+    if (lot === null) return;
+    await api.put(`/api/items/${item.id}/rolls/${rollId}`, { dye_lot: lot });
+    reload();
+  };
+  const releaseRes = async (r: Reservation) => {
+    if (!window.confirm(t("Release the reservation for order {o}?", { o: r.order_ref }))) return;
+    try { await api.post(`/api/reservations/${r.id}/release`); reload(); }
+    catch (e) { window.alert(t((e as Error).message)); }
+  };
   const archive = async () => {
     if (!active || window.confirm(t("Archive this item? Its code will never be reused."))) {
       await api.post(`/api/items/${item.id}/${active ? "archive" : "restore"}`);
@@ -117,6 +136,9 @@ export default function ItemDetail() {
               <StatusBadge status={item.stock_status} />
             </div>
             <div className="mt-4 text-3xl font-bold text-gray-900" dir="ltr">{fmtQty(item.current_qty, item.unit)}</div>
+            {item.reserved_qty > 0 && (
+              <div className="text-sm text-gray-600">{t("Reserved")}: <b className="text-amber-700" dir="ltr">{fmtQty(item.reserved_qty, item.unit)}</b> · {t("Available")}: <b dir="ltr">{fmtQty(item.available_qty, item.unit)}</b></div>
+            )}
             {item.type === "stone" && item.pieces_per_gram ? <div className="text-xs text-gray-500">≈ {Math.round(item.current_qty * item.pieces_per_gram).toLocaleString()} {t("pieces")}</div> : null}
             {active && (
               <div className="mt-4 flex flex-wrap gap-2">
@@ -124,6 +146,8 @@ export default function ItemDetail() {
                 {manager && <button className="btn-primary" onClick={() => setAction("out")}><ArrowUpFromLine size={16} />{t("Use stock")}</button>}
                 {!manager && canRequest(me) && <button className="btn-primary" onClick={() => setAction("request")}><ClipboardList size={16} />{t("Request stock")}</button>}
                 {manager && <button className="btn-secondary" onClick={() => setAction("adjust")}><SlidersHorizontal size={16} />{t("Adjust")}</button>}
+                {manager && <button className="btn-secondary" onClick={() => setAction("reserve")}><Bookmark size={16} />{t("Reserve for order")}</button>}
+                {manager && item.type === "fabric" && !item.track_rolls && <button className="btn-secondary" onClick={enableRolls}><Layers size={16} />{t("Track by roll")}</button>}
               </div>
             )}
           </div>
@@ -146,6 +170,39 @@ export default function ItemDetail() {
         </div>
       </div>
 
+      {item.track_rolls && (
+        <section className="card mt-5">
+          <h2 className="border-b border-gray-100 px-4 py-3 text-sm font-semibold">{t("Rolls")}</h2>
+          {!item.all_rolls?.length ? <Empty>{t("No rolls yet. Receive stock to add a roll.")}</Empty> : (
+            <div className="overflow-x-auto"><table className="w-full">
+              <thead><tr><th className="th">{t("Roll")}</th><th className="th">{t("Dye lot")}</th><th className="th text-end">{t("Received")}</th><th className="th text-end">{t("Remaining")}</th><th className="th">{t("Status")}</th></tr></thead>
+              <tbody>{item.all_rolls.map((r) => (
+                <tr key={r.id} className={r.status === "active" ? "" : "text-gray-400"}>
+                  <td className="td font-medium" dir="ltr">{r.roll_no}</td>
+                  <td className="td">{r.dye_lot || "—"}{manager && <button className="ms-2 text-xs text-brand-600" onClick={() => editLot(r.id, r.dye_lot)}>{t("Edit")}</button>}</td>
+                  <td className="td text-end" dir="ltr">{fmtQty(r.length_initial, item.unit)}</td>
+                  <td className="td text-end font-medium" dir="ltr">{fmtQty(r.length_remaining, item.unit)}</td>
+                  <td className="td text-xs">{t(r.status === "active" ? "In use" : "Finished")}</td>
+                </tr>))}</tbody>
+            </table></div>
+          )}
+        </section>
+      )}
+
+      {!!reservations?.length && (
+        <section className="card mt-5">
+          <h2 className="border-b border-gray-100 px-4 py-3 text-sm font-semibold">{t("Reserved for orders")}</h2>
+          <ul>{reservations.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-3 border-t border-gray-100 px-4 py-3 text-sm first:border-0">
+              <div className="flex-1"><b>{t("Order")} {r.order_ref}</b> · <span dir="ltr">{fmtQty(r.remaining, r.unit)}</span>
+                {r.remaining !== r.qty && <span className="text-xs text-gray-500"> ({t("of")} <span dir="ltr">{fmtQty(r.qty, r.unit)}</span>)</span>}
+                <div className="text-xs text-gray-500">{r.created_by} · {fmtDate(r.created_at)}{r.note && ` · ${r.note}`}</div>
+              </div>
+              {manager && <button className="btn-secondary" onClick={() => releaseRes(r)}>{t("Release")}</button>}
+            </li>))}</ul>
+        </section>
+      )}
+
       <section className="card mt-5">
         <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
           <h2 className="text-sm font-semibold">{t("Movement history")}</h2>
@@ -165,7 +222,7 @@ export default function ItemDetail() {
                   <td className="td text-end" dir="ltr">{fmtQty(m.qty_before)}</td>
                   <td className="td text-end font-medium" dir="ltr">{fmtQty(m.qty_after)}</td>
                   <td className="td text-xs text-gray-600">
-                    {[m.order_ref && `${t("Order")} ${m.order_ref}`, m.taken_by && `${t("Taken by")} ${m.taken_by}`, m.reason && t(reasonLabel(m.reason)),
+                    {[m.roll_no && `${t("Roll")} ${m.roll_no}${m.dye_lot ? ` (${m.dye_lot})` : ""}`, m.order_ref && `${t("Order")} ${m.order_ref}`, m.taken_by && `${t("Taken by")} ${m.taken_by}`, m.reason && t(reasonLabel(m.reason)),
                       m.supplier, m.invoice_no && `${t("Invoice")} ${m.invoice_no}`, m.note].filter(Boolean).join(" · ")}
                     {m.attachment_url && <> · <a className="text-brand-600" href={m.attachment_url} target="_blank" rel="noreferrer">{t("Invoice photo")}</a></>}
                   </td>

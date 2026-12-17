@@ -16,9 +16,9 @@ from sqlalchemy.orm import Session, selectinload
 from app.auth import can_see_costs, current_user, manager
 from app.db import get_db
 from app.media import delete_upload, save_image, upload_path
-from app.models import UNITS, Category, Item, ItemPhoto, Location, StockMovement, Supplier, UsageRequest, User
-from app.serial import item_out, movement_out
-from app.stock import apply_movement, next_code, to_units
+from app.models import UNITS, Category, FabricRoll, Item, ItemPhoto, Location, StockMovement, Supplier, UsageRequest, User
+from app.serial import item_out, movement_out, roll_out
+from app.stock import apply_movement, new_roll, next_code, to_units
 
 router = APIRouter(prefix="/api/items", tags=["items"])
 MAX_PHOTOS = 4
@@ -38,6 +38,13 @@ class ItemIn(BaseModel):
     pieces_per_gram: float | None = None
     notes: str | None = None
     initial_qty: float | None = None
+    track_rolls: bool | None = None
+    roll_no: str | None = None
+    dye_lot: str | None = None
+
+
+class RollsIn(BaseModel):
+    dye_lot: str | None = None
 
 
 def get_item(db: Session, item_id: int, user: User) -> Item:
@@ -62,7 +69,8 @@ def list_items(q: str | None = None, type: str | None = None, category_id: int |
                stock: str | None = None, archived: bool = False,
                user: User = Depends(current_user), db: Session = Depends(get_db)):
     query = (db.query(Item).options(selectinload(Item.photos), selectinload(Item.category),
-                                    selectinload(Item.supplier), selectinload(Item.location))
+                                    selectinload(Item.supplier), selectinload(Item.location),
+                                    selectinload(Item.rolls))
              .filter(Item.company_id == user.company_id,
                      Item.status == ("archived" if archived else "active")))
     if q:
@@ -74,12 +82,13 @@ def list_items(q: str | None = None, type: str | None = None, category_id: int |
                           (Item.supplier_id, supplier_id), (Item.location_id, location_id)):
         if value:
             query = query.filter(column == value)
+    free = Item.current_qty - Item.reserved_qty
     if stock == "out":
-        query = query.filter(Item.current_qty <= 0)
+        query = query.filter(free <= 0)
     elif stock == "low":
-        query = query.filter(Item.current_qty > 0, Item.current_qty <= Item.min_stock)
+        query = query.filter(free > 0, free <= Item.min_stock)
     elif stock == "ok":
-        query = query.filter(Item.current_qty > Item.min_stock)
+        query = query.filter(free > 0, free > Item.min_stock)
     costs = can_see_costs(user)
     return [item_out(i, costs) for i in query.order_by(Item.code).all()]
 
@@ -99,7 +108,9 @@ def item_detail(item_id: int, user: User = Depends(current_user), db: Session = 
     costs = can_see_costs(user)
     movements = (db.query(StockMovement).filter(StockMovement.item_id == item.id)
                  .order_by(StockMovement.id.desc()).limit(50).all())
-    return {**item_out(item, costs), "movements": [movement_out(m, costs) for m in movements]}
+    all_rolls = db.query(FabricRoll).filter(FabricRoll.item_id == item.id).order_by(FabricRoll.id).all()
+    return {**item_out(item, costs), "movements": [movement_out(m, costs) for m in movements],
+            "all_rolls": [roll_out(r) for r in all_rolls]}
 
 
 def _apply_fields(db, item: Item, body: ItemIn, user: User):
@@ -155,11 +166,15 @@ def create_item(body: ItemIn, user: User = Depends(manager), db: Session = Depen
                 unit=UNITS[body.type][0], current_qty=0, min_stock=0, unit_cost=0, created_by=user.id)
     _apply_fields(db, item, body, user)
     item.code = next_code(db, user.company_id, body.type, category)
+    item.track_rolls = bool(body.track_rolls) and body.type == "fabric"
     db.add(item)
     db.flush()
     if body.initial_qty:
-        apply_movement(db, item, to_units(body.initial_qty), "in", user, note="Opening stock",
+        roll = new_roll(db, item, body.roll_no, body.dye_lot) if item.track_rolls else None
+        apply_movement(db, item, to_units(body.initial_qty), "in", user, roll=roll, note="Opening stock",
                        unit_cost=item.unit_cost, supplier_id=item.supplier_id)
+        if roll:
+            roll.length_initial = roll.length_remaining
     db.commit()
     return item_out(item, True)
 
@@ -172,6 +187,36 @@ def update_item(item_id: int, body: ItemIn, user: User = Depends(manager), db: S
     _apply_fields(db, item, body, user)
     db.commit()
     return item_out(item, True)
+
+
+@router.post("/{item_id}/rolls/enable")
+def enable_rolls(item_id: int, body: RollsIn, user: User = Depends(manager), db: Session = Depends(get_db)):
+    """Switches a fabric to per-roll tracking; current stock becomes the first roll. Cannot be undone."""
+    item = get_item(db, item_id, user)
+    if item.type != "fabric":
+        raise HTTPException(400, "Only fabrics can be tracked by roll")
+    if item.track_rolls:
+        raise HTTPException(400, "Item is already tracked by roll")
+    db.refresh(item, with_for_update=True)
+    item.track_rolls = True
+    if item.current_qty > 0:
+        roll = new_roll(db, item, None, body.dye_lot)
+        roll.length_initial = roll.length_remaining = item.current_qty
+    db.commit()
+    db.refresh(item)
+    return item_out(item, True)
+
+
+@router.put("/{item_id}/rolls/{roll_id}")
+def update_roll(item_id: int, roll_id: int, body: RollsIn, user: User = Depends(manager),
+                db: Session = Depends(get_db)):
+    item = get_item(db, item_id, user)
+    roll = db.get(FabricRoll, roll_id)
+    if not roll or roll.item_id != item.id:
+        raise HTTPException(404, "Roll not found")
+    roll.dye_lot = (body.dye_lot or "").strip() or None
+    db.commit()
+    return roll_out(roll)
 
 
 @router.post("/{item_id}/archive")
