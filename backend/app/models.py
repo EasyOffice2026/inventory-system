@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import (Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text,
+from sqlalchemy import (Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text,
                         UniqueConstraint)
 from sqlalchemy.orm import relationship
 
@@ -23,15 +23,18 @@ MANAGE_ROLES = ("owner", "purchasing")
 
 class Company(Base):
     __tablename__ = "companies"
+    __table_args__ = (Index("uq_companies_hrm_brand", "hrm_brand_id", unique=True),)
     id = Column(Integer, primary_key=True)
     name = Column(String, nullable=False)
     name_ar = Column(String)
     currency = Column(String, default="KWD", nullable=False)
+    hrm_brand_id = Column(Integer)
     created_at = Column(DateTime, default=utcnow)
 
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (Index("uq_users_hrm_company", "company_id", "hrm_user_id", unique=True),)
     id = Column(Integer, primary_key=True)
     company_id = Column(Integer, ForeignKey("companies.id"), nullable=False, index=True)
     username = Column(String, unique=True, nullable=False, index=True)
@@ -42,7 +45,15 @@ class User(Base):
     language = Column(String, default="en")
     whatsapp_alerts = Column(Boolean, default=False, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
+    hrm_user_id = Column(Integer)
     created_at = Column(DateTime, default=utcnow)
+
+
+class SsoToken(Base):
+    """Single-use record of HRM sign-in tokens already redeemed, so a token cannot be replayed."""
+    __tablename__ = "sso_tokens"
+    jti = Column(String, primary_key=True)
+    expires_at = Column(DateTime, nullable=False)
 
 
 class Category(Base):

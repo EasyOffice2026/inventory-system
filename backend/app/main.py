@@ -10,7 +10,8 @@ from fastapi.staticfiles import StaticFiles
 from app.auth import hash_password
 from app.alerts import start_worker, stop_worker
 from app.db import Base, SessionLocal, UPLOAD_DIR, engine, migrate
-from app.models import Category, Company, User
+from app.companies import new_company
+from app.models import Company, User
 from app.routes import alerts, auth, dashboard, imports, items, reports, requests, reservations, settings, stock
 
 log = logging.getLogger("inventory")
@@ -33,14 +34,6 @@ if origins:
 for module in (auth, settings, imports, items, stock, requests, reservations, reports, alerts, dashboard):
     app.include_router(module.router)
 
-DEFAULT_CATEGORIES = [
-    ("stone", "Crystals", "كريستال", "CRY"), ("stone", "Pearls", "لؤلؤ", "PRL"),
-    ("stone", "Sequins", "ترتر", "SEQ"), ("stone", "Beads", "خرز", "BED"),
-    ("stone", "Rhinestones", "أحجار لامعة", "RHS"),
-    ("fabric", "Chiffon", "شيفون", "CHF"), ("fabric", "Silk", "حرير", "SLK"),
-    ("fabric", "Satin", "ساتان", "SAT"), ("fabric", "Tulle", "تول", "TUL"),
-    ("fabric", "Lace", "دانتيل", "LAC"), ("fabric", "Crepe", "كريب", "CRP"),
-]
 
 
 def seed():
@@ -54,14 +47,10 @@ def seed():
         if not username or not password:
             log.warning("Empty database: set INIT_OWNER_USERNAME and INIT_OWNER_PASSWORD to create the owner")
             return
-        company = Company(name=os.environ.get("INIT_COMPANY_NAME", "Yas Couture"),
-                          name_ar=os.environ.get("INIT_COMPANY_NAME_AR", "ياس كوتور"))
-        db.add(company)
-        db.flush()
+        company = new_company(db, os.environ.get("INIT_COMPANY_NAME", "Yas Couture"),
+                              os.environ.get("INIT_COMPANY_NAME_AR", "ياس كوتور"))
         db.add(User(company_id=company.id, username=username.lower(), name=os.environ.get("INIT_OWNER_NAME", "Owner"),
                     role="owner", password_hash=hash_password(password)))
-        for t, name, name_ar, prefix in DEFAULT_CATEGORIES:
-            db.add(Category(company_id=company.id, type=t, name=name, name_ar=name_ar, code_prefix=prefix))
         db.commit()
     finally:
         db.close()
